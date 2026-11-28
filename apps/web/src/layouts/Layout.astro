@@ -2,7 +2,7 @@
 import dmSans from "@magnisale/ui/fonts/dm-sans.woff2?url";
 import exo2 from "@magnisale/ui/fonts/exo-2.woff2?url";
 import jetbrainsMono from "@magnisale/ui/fonts/jetbrains-mono-500.woff2?url";
-import { feedLink, headTags } from "../blog/head";
+import { absolute, feedLink, headTags } from "../blog/head";
 import { loadBlog } from "../blog/posts";
 import { Footer } from "../components/sections/Footer";
 import { MobileCta } from "../components/sections/MobileCta";
@@ -18,6 +18,11 @@ interface Props {
 const { route } = Astro.props;
 const { posts } = await loadBlog();
 const hasBlog = posts.length > 0;
+const postImage = route.kind === "post" ? route.post.shareImage : undefined;
+const shareImage = postImage ?? {
+  url: absolute("/og.png"),
+  alt: "Magnisale: Large numbers or nothing. Scale with AI.",
+};
 ---
 
 <!doctype html>
@@ -34,13 +39,17 @@ const hasBlog = posts.length > 0;
 
     <meta property="og:site_name" content="Magnisale" />
     <meta property="og:locale" content="en_GB" />
-    <meta property="og:image" content="https://magnisale.com/og.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Magnisale: Large numbers or nothing. Scale with AI." />
+    <meta property="og:image" content={shareImage.url} />
+    {!postImage && (
+      <>
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+      </>
+    )}
+    {shareImage.alt && <meta property="og:image:alt" content={shareImage.alt} />}
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@magnisale" />
-    <meta name="twitter:image" content="https://magnisale.com/og.png" />
+    <meta name="twitter:image" content={shareImage.url} />
 
     <link rel="preload" href={exo2} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={dmSans} as="font" type="font/woff2" crossorigin />

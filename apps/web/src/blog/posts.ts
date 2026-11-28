@@ -3,6 +3,8 @@
 // a post stops the build with a message naming the file.
 import { getCollection } from "astro:content";
 import { Marked, type Token } from "marked";
+import { postPath } from "../routes";
+import { absolute } from "./head";
 import type { PostMeta, Tag } from "./meta";
 
 const marked = new Marked({
@@ -18,6 +20,22 @@ const marked = new Marked({
 
 function escape(value: string) {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function firstShareImage(tokens: Token[], slug: string): PostMeta["shareImage"] {
+  const postUrl = absolute(postPath(slug));
+  let image: PostMeta["shareImage"];
+
+  marked.walkTokens(tokens, (token) => {
+    if (image || token.type !== "image" || !token.href.trim()) return;
+
+    const url = URL.parse(token.href, postUrl);
+    if (url?.protocol === "https:" || url?.protocol === "http:") {
+      image = { url: url.href, alt: token.text };
+    }
+  });
+
+  return image;
 }
 
 function tagFrom(label: string, fail: (message: string) => never): Tag {
@@ -60,7 +78,12 @@ async function read(): Promise<Blog> {
     // A build leaves drafts out entirely: no listing and no text.
     if (import.meta.env.PROD && entry.data.draft) continue;
 
-    all.push({ ...entry.data, slug, tags: entry.data.tags.map((label) => tagFrom(label, fail)) });
+    all.push({
+      ...entry.data,
+      slug,
+      tags: entry.data.tags.map((label) => tagFrom(label, fail)),
+      shareImage: firstShareImage(tokens, slug),
+    });
     bodies.set(slug, marked.parser(tokens));
   }
 

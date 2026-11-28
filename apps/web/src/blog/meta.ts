@@ -10,6 +10,7 @@ export type PostMeta = {
   date: string;
   tags: Tag[];
   draft: boolean;
+  shareImage?: { url: string; alt: string };
 };
 
 export function postsTagged(posts: PostMeta[], slug: string): PostMeta[] {
