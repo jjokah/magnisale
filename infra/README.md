@@ -66,7 +66,7 @@ pnpm --filter @magnisale/web exec wrangler delete --env preview
 
 ### 5. Connect GitHub to Cloudflare
 
-Create an API token from the **Edit Cloudflare Workers** template, limited to this account and the `magnisale.com` zone.
+Create an account API token with **Individual Workers Editor** access for `magnisale-web` and **Zone Read** for `magnisale.com`. GitHub Actions publishes versions to the existing Worker. Configure its custom domain during the initial deployment in step 4.
 
 ```powershell
 gh secret set CLOUDFLARE_API_TOKEN -R jjokah/magnisale

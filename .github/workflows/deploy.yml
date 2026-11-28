@@ -50,7 +50,7 @@ jobs:
           else
             files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
             shared='^(pnpm-lock\.yaml|pnpm-workspace\.yaml|package\.json|turbo\.json|packages/config/|packages/ui/)'
-            if grep -Eq "$shared|^apps/web/" <<< "$files"; then web=true; fi
+            if grep -Eq "$shared|^apps/web/|^\.github/workflows/deploy\.yml$" <<< "$files"; then web=true; fi
             if grep -Eq "$shared|^apps/(api|platform|workers)/|^packages/|^docker/|^infra/gcp/vm-deploy\.sh" <<< "$files"; then platform=true; fi
           fi
           echo "web=$web" >> "$GITHUB_OUTPUT"
@@ -72,8 +72,11 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run build --filter=@magnisale/web
-      # --env= targets the production config rather than the preview one.
-      - run: pnpm --filter @magnisale/web exec wrangler deploy --env=
+      - name: Publish the production Worker version
+        run: |
+          version_tag="github-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          pnpm --filter @magnisale/web exec wrangler versions upload --env= --tag "$version_tag"
+          pnpm --filter @magnisale/web exec wrangler versions deploy --env= --version-tag "$version_tag@100%" --yes
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
