@@ -8,9 +8,9 @@ const attr = (value: string) =>
 
 export const absolute = (path: string) => new URL(path, site.url).href;
 
-const HOME_TITLE = "Magnisale | AI agents that take the routine work off your team";
+const HOME_TITLE = "Magnisale | AI agents and workflow automation in Nigeria";
 const HOME_DESCRIPTION =
-  "Magnisale designs, builds and maintains AI agents and automated workflows for businesses in Nigeria: customer support, sales outreach and operations, with your team in control.";
+  "Magnisale builds and maintains AI agents for Nigerian businesses. Automate customer support, sales outreach and operations while keeping your team in control.";
 const HOME_SOCIAL_DESCRIPTION =
   "AI agents and automated workflows for businesses in Nigeria, built around the way your business already runs.";
 
