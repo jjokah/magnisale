@@ -2,41 +2,8 @@
 // comes from `marked`, so no Markdown parser reaches the browser. A mistake in
 // a post stops the build with a message naming the file.
 import { getCollection } from "astro:content";
-import { Marked, type Token } from "marked";
-import { postPath } from "../routes";
-import { absolute } from "./head";
+import { renderPost } from "./markdown";
 import type { PostMeta, Tag } from "./meta";
-
-const marked = new Marked({
-  gfm: true,
-  renderer: {
-    // Images load as the reader reaches them.
-    image({ href, title, text }) {
-      const titleAttr = title ? ` title="${escape(title)}"` : "";
-      return `<img src="${escape(href)}" alt="${escape(text)}"${titleAttr} loading="lazy" decoding="async" />`;
-    },
-  },
-});
-
-function escape(value: string) {
-  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-function firstShareImage(tokens: Token[], slug: string): PostMeta["shareImage"] {
-  const postUrl = absolute(postPath(slug));
-  let image: PostMeta["shareImage"];
-
-  marked.walkTokens(tokens, (token) => {
-    if (image || token.type !== "image" || !token.href.trim()) return;
-
-    const url = URL.parse(token.href, postUrl);
-    if (url?.protocol === "https:" || url?.protocol === "http:") {
-      image = { url: url.href, alt: token.text };
-    }
-  });
-
-  return image;
-}
 
 function tagFrom(label: string, fail: (message: string) => never): Tag {
   const slug = label
@@ -70,10 +37,7 @@ async function read(): Promise<Blog> {
     }
     if (slug === "tags") fail('"tags" is reserved for the topic pages; choose another filename');
 
-    const tokens = marked.lexer(entry.body ?? "");
-    if (tokens.some((token: Token) => token.type === "heading" && token.depth === 1)) {
-      fail("start headings at ##: the title is the page's only top-level heading");
-    }
+    const { html, headings, wordCount, shareImage } = renderPost(entry.body ?? "", slug);
 
     // A build leaves drafts out entirely: no listing and no text.
     if (import.meta.env.PROD && entry.data.draft) continue;
@@ -82,9 +46,11 @@ async function read(): Promise<Blog> {
       ...entry.data,
       slug,
       tags: entry.data.tags.map((label) => tagFrom(label, fail)),
-      shareImage: firstShareImage(tokens, slug),
+      headings,
+      wordCount,
+      shareImage,
     });
-    bodies.set(slug, marked.parser(tokens));
+    bodies.set(slug, html);
   }
 
   // Plain comparisons, not localeCompare, so the order is the same everywhere.

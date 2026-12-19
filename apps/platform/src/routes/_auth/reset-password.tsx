@@ -1,11 +1,11 @@
-import { Button, ErrorNote, TextField } from "@magnisale/ui";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Button, ErrorNote } from "@magnisale/ui";
+import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { AuthLayout } from "../../components/AuthLayout";
+import { AuthLayout, PasswordField } from "../../components/AuthLayout";
 import { errorMessage } from "../../lib/api";
 import { authCall, authClient } from "../../lib/auth";
-import { ME_KEY } from "../../lib/query";
+import { clearSession, notifySessionChange } from "../../lib/query";
 
 export const Route = createFileRoute("/_auth/reset-password")({ component: ResetPassword });
 
@@ -15,12 +15,12 @@ function ResetPassword() {
   const [token] = useState(() => new URLSearchParams(window.location.search).get("token") ?? "");
   const [password, setPassword] = useState("");
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const reset = useMutation({
     mutationFn: () => authCall(authClient.resetPassword({ token, newPassword: password })),
     onSuccess: async () => {
       // A reset ends every session, this browser's included.
-      queryClient.setQueryData(ME_KEY, null);
+      clearSession();
+      notifySessionChange();
       await navigate({ to: "/sign-in", search: { reset: true }, replace: true });
     },
   });
@@ -35,13 +35,13 @@ function ResetPassword() {
       {token ? (
         <form onSubmit={submit} className="flex flex-col gap-4">
           {reset.isError && <ErrorNote message={errorMessage(reset.error)} />}
-          <TextField
+          <PasswordField
             label="New password"
-            type="password"
+            maxLength={128}
             autoComplete="new-password"
             required
             minLength={10}
-            help="At least 10 characters."
+            help="Use 10 to 128 characters."
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />

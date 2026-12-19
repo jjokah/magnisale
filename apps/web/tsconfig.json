@@ -4,5 +4,5 @@
     "noUncheckedIndexedAccess": false,
     "types": ["astro/client", "node"]
   },
-  "include": [".astro/types.d.ts", "src"]
+  "include": [".astro/types.d.ts", "src", "tests", "vitest.config.ts"]
 }

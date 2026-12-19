@@ -10,8 +10,15 @@ export type PostMeta = {
   date: string;
   tags: Tag[];
   draft: boolean;
+  headings: { id: string; label: string }[];
+  wordCount: number;
   shareImage?: { url: string; alt: string };
 };
+
+// Use one estimate for the cards, the article and its structured data.
+export function readingMinutes(post: PostMeta): number {
+  return Math.max(1, Math.ceil(post.wordCount / 200));
+}
 
 export function postsTagged(posts: PostMeta[], slug: string): PostMeta[] {
   return posts.filter((post) => post.tags.some((tag) => tag.slug === slug));

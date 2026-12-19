@@ -15,7 +15,10 @@ export const v1Routes = new Hono<AppEnv>()
     return c.json({ status: "ok" as const });
   })
   // Public: the sign-in screen needs this before anyone is signed in.
-  .get("/meta", (c) => c.json({ google: c.var.deps.auth.options.socialProviders?.google !== undefined }))
+  .get("/meta", (c) => c.json({
+    google: c.var.deps.auth.options.socialProviders?.google !== undefined,
+    passwordReset: c.var.deps.mailer.available !== false,
+  }))
   .route("/account", accountRoutes)
   .route("/company", companyRoutes)
   .route("/profile", profilerRoutes);
@@ -28,6 +31,9 @@ export function createApp(deps: AppDeps) {
   app.use(async (c, next) => {
     c.set("deps", deps);
     await next();
+    // Includes auth responses, downloadable exports, images and errors. The
+    // same URL can return a different person's data after a change of session.
+    c.header("Cache-Control", "private, no-store");
   });
   // Only JSON and images come from here: the platform's pages are served by Caddy.
   app.use(
@@ -36,10 +42,13 @@ export function createApp(deps: AppDeps) {
       strictTransportSecurity: deps.env.NODE_ENV === "production" ? "max-age=15552000; includeSubDomains" : false,
     }),
   );
-  // Anything without its own limit, such as a large body sent to a read route.
+  // Only the two upload operations have a higher limit. Other methods on
+  // the same paths, including DELETE, get the ordinary request limit.
+  const defaultBodyLimit = limitBody(64 * 1024);
   app.use("/api/v1/*", async (c, next) => {
-    if (c.req.path.endsWith("/company/logo") || c.req.path.endsWith("/profile/fields")) return next();
-    return limitBody(64 * 1024)(c, next);
+    if (c.req.method === "POST" && c.req.path === "/api/v1/company/logo") return next();
+    if (c.req.method === "PATCH" && c.req.path === "/api/v1/profile/fields") return next();
+    return defaultBodyLimit(c, next);
   });
 
   app.route("/api/auth", authHandler);

@@ -48,6 +48,7 @@ export async function createTestApp(overrides: Record<string, string> = {}): Pro
   const deps = createDeps(env, {
     google: { clientId: "test-client", clientSecret: "test-secret" },
     mailer: {
+      available: true,
       send: async (m) => {
         mail.push(m);
       },
@@ -63,7 +64,13 @@ export async function createTestApp(overrides: Record<string, string> = {}): Pro
     if (url.startsWith("https://oauth2.googleapis.com/token")) {
       const idToken = `${base64url({ alg: "none" })}.${base64url({ ...google.profile, picture: null })}.sig`;
       return new Response(
-        JSON.stringify({ access_token: "a", id_token: idToken, token_type: "Bearer", expires_in: 3600 }),
+        JSON.stringify({
+          access_token: "a",
+          refresh_token: "fake-google-refresh",
+          id_token: idToken,
+          token_type: "Bearer",
+          expires_in: 3600,
+        }),
         { headers: { "content-type": "application/json" } },
       );
     }
@@ -119,13 +126,14 @@ export class Browser {
     };
   }
 
-  async raw(method: Method, path: string, payload?: unknown): Promise<TestResponse> {
+  async raw(method: Method, path: string, payload?: unknown, headers?: Record<string, string>): Promise<TestResponse> {
     const response = await this.t.app.request(path, {
       method,
       redirect: "manual",
       headers: {
         ...this.headers(method),
         ...(payload === undefined ? {} : { "content-type": "application/json" }),
+        ...headers,
       },
       ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
     });

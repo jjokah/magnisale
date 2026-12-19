@@ -34,7 +34,15 @@ export async function seedProfile(tx: Tx, companyId: string, name: string): Prom
 }
 
 export async function readProfile(db: Db, companyId: string): Promise<ProfileView> {
-  const rows = await withCompany(db, companyId, (tx) => tx.select().from(profileSections));
+  return withCompany(db, companyId, (tx) => readProfileInTx(tx, companyId));
+}
+
+/** Read within an existing company-scoped transaction, e.g. an export. */
+export async function readProfileInTx(tx: Tx, companyId: string): Promise<ProfileView> {
+  const rows = await tx
+    .select({ section: profileSections.section, data: profileSections.data, updatedAt: profileSections.updatedAt })
+    .from(profileSections)
+    .where(eq(profileSections.companyId, companyId));
   const sections = Object.fromEntries(SECTION_IDS.map((id) => [id, {}])) as Record<SectionId, SectionData>;
   let updatedAt: Date | null = null;
   for (const row of rows) {
@@ -55,17 +63,24 @@ export async function writeFieldInTx(
   def: FieldDef,
   value: Exclude<FieldValue, CollectionItem[]> | CollectionItemInput[] | null,
   source: Source,
-): Promise<SectionData> {
+): Promise<{ data: SectionData; updatedAt: string }> {
   const where = and(eq(profileSections.companyId, companyId), eq(profileSections.section, def.section));
-  const [row] = await tx.select().from(profileSections).where(where).for("update");
+  const [row] = await tx
+    .select({ data: profileSections.data, updatedAt: profileSections.updatedAt })
+    .from(profileSections)
+    .where(where)
+    .for("update");
   if (!row) throw new Error(`Profile section ${def.section} is missing for company ${companyId}`);
 
   const data = applyFieldValue(row.data as SectionData, def, value, source, randomUUID);
+  // applyFieldValue preserves the stored field when the value did not change.
+  if (data[def.key] === row.data[def.key]) return { data, updatedAt: row.updatedAt.toISOString() };
+  const updatedAt = new Date();
   await tx
     .update(profileSections)
-    .set({ data, schemaVersion: PROFILE_SCHEMA_VERSION, updatedAt: new Date() })
+    .set({ data, schemaVersion: PROFILE_SCHEMA_VERSION, updatedAt })
     .where(where);
-  return data;
+  return { data, updatedAt: updatedAt.toISOString() };
 }
 
 export async function writeField(
@@ -74,6 +89,6 @@ export async function writeField(
   def: FieldDef,
   value: Exclude<FieldValue, CollectionItem[]> | CollectionItemInput[] | null,
   source: Source,
-): Promise<SectionData> {
+): Promise<{ data: SectionData; updatedAt: string }> {
   return withCompany(db, companyId, (tx) => writeFieldInTx(tx, companyId, def, value, source));
 }

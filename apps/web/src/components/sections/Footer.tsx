@@ -57,9 +57,14 @@ export function Footer({ home, hasBlog }: { home: boolean; hasBlog: boolean }) {
 
       <div className="wrap">
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-ink-700 py-6">
-          <p className="text-small text-ink-300">
-            © <span data-current-year>{__BUILD_YEAR__}</span> {site.name}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+            <p className="text-small text-ink-300">
+              © <span data-current-year>{__BUILD_YEAR__}</span> {site.name}
+            </p>
+            <a href={site.privacyNotice.href} className={linkClass}>
+              {site.privacyNotice.label}
+            </a>
+          </div>
           <p className="t-eyebrow text-accent">{site.tagline}</p>
         </div>
       </div>

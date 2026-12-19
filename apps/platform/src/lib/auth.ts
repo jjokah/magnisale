@@ -1,7 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { createAuthClient } from "better-auth/react";
 import { api, ApiError, call } from "./api";
-import { ME_KEY, queryClient } from "./query";
+import { ME_KEY, notifySessionChange, queryClient } from "./query";
 
 export const authClient = createAuthClient({ basePath: "/api/auth" });
 
@@ -11,7 +11,7 @@ const FRIENDLY: Record<string, string> = {
   INVALID_EMAIL_OR_PASSWORD: "That email and password do not match.",
   INVALID_EMAIL: "Enter a valid email address.",
   PASSWORD_TOO_SHORT: "Use at least 10 characters for your password.",
-  PASSWORD_TOO_LONG: "Keep your password under 128 characters.",
+  PASSWORD_TOO_LONG: "Use at most 128 characters for your password.",
   INVALID_TOKEN: "This link has expired or was already used. Ask for a new one.",
 };
 
@@ -33,26 +33,41 @@ export async function authCall<T>(request: Promise<AuthResult<T>>): Promise<T> {
   return result.data as T;
 }
 
-async function fetchMe() {
+async function fetchMe({ signal }: { signal: AbortSignal }) {
   try {
-    return await call(api.account.me.$get());
+    return await call(api.account.me.$get({}, { init: { signal } }));
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) return null;
+    if (error instanceof ApiError && error.status === 401) {
+      queryClient.removeQueries({ queryKey: ["profile"] });
+      return null;
+    }
     throw error;
   }
 }
 
 export type Me = NonNullable<Awaited<ReturnType<typeof fetchMe>>>;
 
-export const meQuery = queryOptions({ queryKey: ME_KEY, queryFn: fetchMe, staleTime: 60_000 });
+export const meQuery = queryOptions({
+  queryKey: ME_KEY,
+  queryFn: fetchMe,
+  staleTime: 60_000,
+  refetchOnWindowFocus: "always",
+});
 
 export const useMe = () => useQuery(meQuery);
 
 /** Reads who is signed in afresh, after anything that changes it. */
 export const refreshMe = () => queryClient.fetchQuery({ ...meQuery, staleTime: 0 });
 
+export async function sessionStarted() {
+  queryClient.removeQueries({ queryKey: ["profile"] });
+  await queryClient.cancelQueries({ queryKey: ME_KEY });
+  notifySessionChange();
+  await refreshMe();
+}
+
 export const metaQuery = queryOptions({
   queryKey: ["meta"],
   queryFn: () => call(api.meta.$get()),
-  staleTime: Infinity,
+  staleTime: 60_000,
 });

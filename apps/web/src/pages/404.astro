@@ -1,10 +1,23 @@
 ---
-// Cloudflare serves this for unknown paths. It is the home page, so old links
-// land somewhere useful.
-import Home from "../components/Home.astro";
+import { Button } from "@magnisale/ui";
+import { ArrowRight } from "lucide-react";
+import { cta, footer, missingPage } from "../content/site";
 import Layout from "../layouts/Layout.astro";
 ---
 
-<Layout route={{ kind: "home" }}>
-  <Home />
+<Layout route={{ kind: "missing" }}>
+  <div class="hero">
+    <div class="wrap section flex min-h-[55dvh] flex-col items-start justify-center gap-5">
+      <p class="t-eyebrow text-action">404</p>
+      <h1 class="t-h1">{missingPage.title}</h1>
+      <p class="t-lede max-w-lg">{missingPage.body}</p>
+      <div class="mt-3 flex flex-wrap items-center gap-5">
+        <Button href="/">{missingPage.home}</Button>
+        <a href={cta.href} class="link min-h-11">
+          {footer.contactLink.label}
+          <ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" />
+        </a>
+      </div>
+    </div>
+  </div>
 </Layout>

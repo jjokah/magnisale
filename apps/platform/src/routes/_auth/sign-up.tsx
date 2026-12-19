@@ -2,9 +2,9 @@ import { Button, ErrorNote, TextField } from "@magnisale/ui";
 import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { AuthLayout, ConsentCheckbox, GoogleButton } from "../../components/AuthLayout";
+import { AuthLayout, PasswordField, ConsentCheckbox, GoogleButton } from "../../components/AuthLayout";
 import { errorMessage } from "../../lib/api";
-import { authCall, authClient, refreshMe } from "../../lib/auth";
+import { authCall, authClient, sessionStarted } from "../../lib/auth";
 
 export const Route = createFileRoute("/_auth/sign-up")({ component: SignUp });
 
@@ -16,7 +16,7 @@ function SignUp() {
     // companyName and consent are checked on the server, before the account is created.
     mutationFn: () => authCall(authClient.signUp.email({ ...form, consent } as Parameters<typeof authClient.signUp.email>[0])),
     onSuccess: async () => {
-      await refreshMe();
+      await sessionStarted();
       await navigate({ to: "/", replace: true });
     },
   });
@@ -33,16 +33,16 @@ function SignUp() {
       <GoogleButton label="Sign up with Google" />
       <form onSubmit={submit} className="flex flex-col gap-4">
         {signUp.isError && <ErrorNote message={errorMessage(signUp.error)} />}
-        <TextField label="Your name" autoComplete="name" required value={form.name} onChange={set("name")} />
-        <TextField label="Company name" autoComplete="organization" required value={form.companyName} onChange={set("companyName")} />
+        <TextField label="Your name" maxLength={200} autoComplete="name" required value={form.name} onChange={set("name")} />
+        <TextField label="Company name" maxLength={200} autoComplete="organization" required value={form.companyName} onChange={set("companyName")} />
         <TextField label="Work email" type="email" autoComplete="email" required value={form.email} onChange={set("email")} />
-        <TextField
+        <PasswordField
           label="Password"
-          type="password"
+          maxLength={128}
           autoComplete="new-password"
           required
           minLength={10}
-          help="At least 10 characters."
+          help="Use 10 to 128 characters."
           value={form.password}
           onChange={set("password")}
         />

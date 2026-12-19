@@ -4,7 +4,7 @@ import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { AuthLayout, ConsentCheckbox } from "../../components/AuthLayout";
 import { api, call, errorMessage } from "../../lib/api";
-import { meQuery, refreshMe } from "../../lib/auth";
+import { meQuery, sessionStarted } from "../../lib/auth";
 
 export const Route = createFileRoute("/_auth/welcome")({
   beforeLoad: async ({ context }) => {
@@ -23,7 +23,7 @@ function Welcome() {
   const finish = useMutation({
     mutationFn: () => call(api.account.onboarding.$post({ json: { companyName, consent: consent as true } })),
     onSuccess: async () => {
-      await refreshMe();
+      await sessionStarted();
       await navigate({ to: "/profiler", replace: true });
     },
   });
@@ -37,7 +37,7 @@ function Welcome() {
     <AuthLayout title="One last step" lede="Tell us which business this profile is for.">
       <form onSubmit={submit} className="flex flex-col gap-4">
         {finish.isError && <ErrorNote message={errorMessage(finish.error)} />}
-        <TextField label="Company name" autoComplete="organization" required autoFocus value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
+        <TextField label="Company name" maxLength={200} autoComplete="organization" required autoFocus value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
         <ConsentCheckbox checked={consent} onChange={setConsent} />
         <Button type="submit" disabled={finish.isPending} className="w-full">
           {finish.isPending ? "Setting up…" : "Continue"}

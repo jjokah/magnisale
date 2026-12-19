@@ -8,12 +8,15 @@ import type { AppEnv } from "../context.js";
 /**
  * Session cookies are SameSite=Lax. On top of that, every state-changing call
  * to /api/v1 must carry a custom header, which another site cannot add without
- * a CORS preflight, and this API allows no cross-origin requests. Better Auth
- * checks the Origin of its own routes.
+ * a CORS preflight. Also check the browser's Origin when supplied. Better
+ * Auth checks the Origin of its own routes.
  */
 export const requireCsrfHeader = createMiddleware<AppEnv>(async (c, next) => {
-  if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method) && c.req.header("x-magnisale-csrf") !== "1") {
-    return c.json({ detail: "Request refused." }, 403);
+  if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
+    const origin = c.req.header("origin");
+    if (c.req.header("x-magnisale-csrf") !== "1" || (origin !== undefined && origin !== c.var.deps.env.APP_URL)) {
+      return c.json({ detail: "Request refused." }, 403);
+    }
   }
   await next();
 });

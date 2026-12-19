@@ -6,6 +6,7 @@
   "description": "Profiler's domain logic. The main entry is browser-safe; ./server is not.",
   "exports": {
     ".": "./src/index.ts",
+    "./fields": "./src/fields.ts",
     "./server": "./src/server/index.ts"
   },
   "scripts": {

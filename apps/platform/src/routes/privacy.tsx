@@ -12,11 +12,13 @@ function Privacy() {
       </header>
       <main className="mx-auto max-w-2xl px-4 py-10">
         <h1 className="t-h1">{notice.title}</h1>
-        {notice.draft && (
-          <p className="mt-4 rounded-md bg-warning-tint px-4 py-3 text-small font-medium text-warning-strong">
-            This is a draft for the pilot and may change before launch.
-          </p>
-        )}
+        <p className="mt-2 text-small text-fg-muted">
+          Effective{" "}
+          <time dateTime={notice.version}>
+            {new Date(notice.version).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" })}
+          </time>
+        </p>
+        <p className="mt-6">{notice.introduction}</p>
         {notice.sections.map((section) => (
           <section key={section.heading} className="mt-8">
             <h2 className="t-h3">{section.heading}</h2>
@@ -36,6 +38,9 @@ function Privacy() {
             </a>
             .
           </p>
+          <a href="https://ndpc.gov.ng/" className="mt-3 inline-block font-semibold text-action underline underline-offset-4">
+            Nigeria Data Protection Commission
+          </a>
         </section>
       </main>
     </div>

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@magnisale/db": "workspace:*",
+    "@magnisale/validation": "workspace:*",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",
     "zod": "catalog:"

@@ -8,11 +8,12 @@ import { Footer } from "../components/sections/Footer";
 import { MobileCta } from "../components/sections/MobileCta";
 import { Nav } from "../components/sections/Nav";
 import { StructuredData } from "../components/StructuredData";
+import { missingPage, site } from "../content/site";
 import type { Route } from "../routes";
 import "../styles.css";
 
 interface Props {
-  route: Route;
+  route: Route | { kind: "missing" };
 }
 
 const { route } = Astro.props;
@@ -38,7 +39,12 @@ const shareImage = postImage ?? {
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
 
-    <Fragment set:html={headTags(route)} />
+    {route.kind === "missing" ? (
+      <>
+        <title>{missingPage.title} | {site.name}</title>
+        <meta name="robots" content="noindex" />
+      </>
+    ) : <Fragment set:html={headTags(route)} />}
 
     <meta property="og:site_name" content="Magnisale" />
     <meta property="og:locale" content="en_GB" />
@@ -68,19 +74,15 @@ const shareImage = postImage ?? {
     >
       Skip to content
     </a>
-    <Nav client:load page={route.kind} hasBlog={hasBlog} />
+    <Nav page={route.kind} hasBlog={hasBlog} />
     <main id="main">
       <slot />
     </main>
     <Footer home={route.kind === "home"} hasBlog={hasBlog} />
-    <MobileCta client:idle />
-    <StructuredData route={route} />
+    {route.kind !== "missing" && <MobileCta />}
+    {route.kind !== "missing" && <StructuredData route={route} />}
     <script>
-      // The page shows the year it was built. If a new year has started since,
-      // this moves it on.
-      for (const element of document.querySelectorAll("[data-current-year]")) {
-        element.textContent = String(new Date().getFullYear());
-      }
+      import "../scripts/navigation";
     </script>
   </body>
 </html>

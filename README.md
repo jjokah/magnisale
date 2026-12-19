@@ -46,7 +46,7 @@ pnpm dev        # migrates, then runs the API, workers and platform
 
 Open <http://localhost:5173>. Vite proxies `/api` to the API on port 8080, so the browser sees one origin, as in production. No `.env` is needed for development; `.env.example` lists every setting.
 
-Without SMTP configured, the password reset link is printed in the API log. The Google button appears once `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set.
+Without SMTP configured, development prints the password reset link in the API log. Production logs a configuration warning and returns 503 for reset requests. The Google button appears once `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set.
 
 For the website alone, run `pnpm dev:web` and see [apps/web/README.md](apps/web/README.md).
 
@@ -56,6 +56,7 @@ For the website alone, run `pnpm dev:web` and see [apps/web/README.md](apps/web/
 pnpm dev            # API, workers and platform
 pnpm dev:web        # the marketing site
 pnpm test           # needs the database; uses a separate magnisale_test database
+pnpm --filter @magnisale/web --filter @magnisale/platform test  # frontend tests without Postgres
 pnpm typecheck
 pnpm lint
 pnpm build
@@ -74,7 +75,10 @@ pnpm db:migrate     # apply migrations
 ## Security notes
 
 - Session cookies are httpOnly and signed, so a database leak alone cannot produce a working session.
-- State-changing `/api/v1` calls need the `x-magnisale-csrf` header. Better Auth checks the `Origin` of its own routes, forced on in every environment because it otherwise switches off under `NODE_ENV=test`.
+- State-changing `/api/v1` calls need `x-magnisale-csrf: 1`. When sent, the browser's `Origin` must match `APP_URL`. Set this to the platform origin, including the port in development. Better Auth checks the origin of its own routes in every environment.
+- The server derives the organisation and role from the session. Only owners can edit profiles, manage logos, export or delete organisation data. The browser also supplies the expected company ID to guard against account changes in another tab.
+- Keep `BETTER_AUTH_SECRET` stable across deploys. Better Auth encrypts newly stored OAuth access and refresh tokens. Previously stored tokens remain readable. Newly issued password reset identifiers are hashed, and a completed reset invalidates outstanding links for the account.
+- The owner download includes the saved profile, member details and `assets.logo`. The latter is either null or the normalised PNG with `mime`, `dataBase64` and `updatedAt`. Treat the file as private.
 - A Google sign-in never joins an existing account by email alone, which blocks pre-account hijacking.
 - `TRUST_PROXY` must name the real reverse proxy, as addresses, CIDRs or the presets `loopback`, `linklocal` and `uniquelocal`. If it is wrong, all visitors share one sign-in rate limit.
 - Caddy takes the visitor's address from Cloudflare's `CF-Connecting-IP` and replaces any `X-Forwarded-For` a client sent.
@@ -83,8 +87,8 @@ pnpm db:migrate     # apply migrations
 
 The site runs on Cloudflare and the platform on a Google Cloud VM behind a Cloudflare Tunnel. A push to `main` runs the checks and deploys what changed. [infra/README.md](infra/README.md) has the first-time setup and day-to-day commands.
 
-## Before the pilot
+## Release checks
 
-- Check every `TO CONFIRM` line in `apps/platform/src/content/privacy.ts`, set `draft` to `false`, and bump `PRIVACY_VERSION` in `packages/auth/src/index.ts`.
-- Create the Google OAuth client and choose an SMTP provider.
-- Practise restoring a VM snapshot. Backups are kept 14 days, inside the 30-day deletion promise.
+- Update the public notice in `apps/platform/src/content/privacy.ts` whenever data use changes. Set the effective date in `packages/validation/src/index.ts`. The notice and both onboarding flows share that version. Earlier consent records keep their original date.
+- Check `/api/v1/meta` for the availability of Google sign-in and password reset email. Use the [hosting runbook](infra/README.md) for provider setup and verification.
+- Practise restoring a VM snapshot to an isolated disk. The deployment provisions a daily schedule with 14-day retention.

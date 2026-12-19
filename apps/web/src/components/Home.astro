@@ -1,6 +1,4 @@
 ---
-// The home page's sections, in order. Only the workflow example and the contact
-// section need JavaScript; the rest ship as plain HTML.
 import { Contact } from "./sections/Contact";
 import { Faq } from "./sections/Faq";
 import { Hero } from "./sections/Hero";
@@ -12,11 +10,16 @@ import { WorkflowExample } from "./sections/WorkflowExample";
 ---
 
 <Hero>
-  <WorkflowExample client:load />
+  <WorkflowExample />
 </Hero>
 <Tools />
 <Solutions />
 <Process />
 <Privacy />
 <Faq />
-<Contact client:visible />
+<Contact />
+<script>
+  import { initContact } from "../scripts/contact";
+  import "../scripts/workflow";
+  initContact();
+</script>

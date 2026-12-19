@@ -4,7 +4,6 @@
 import {
   Calculator,
   CalendarClock,
-  Check,
   FileCheck,
   FileText,
   Globe,
@@ -29,6 +28,7 @@ export const site = {
   tagline: "Scale with AI",
   url: "https://magnisale.com/",
   email: "hello@magnisale.com",
+  privacyNotice: { label: "Privacy notice", href: "https://app.magnisale.com/privacy" },
   // Your WhatsApp number in international format, digits only, for example
   // "2348012345678". Every WhatsApp button stays hidden while this is empty.
   whatsapp: "2347066963636",
@@ -76,128 +76,54 @@ const reassurance = ["Free discovery call", "No commitment", "Reply within 24 ho
 export const hero = {
   // Short enough for one line on a 320 px phone.
   eyebrow: "For businesses in Nigeria",
-  title: "AI agents that take the routine work off your team",
-  lede: "We design, build and maintain AI agents around the way your business already runs: replying to customers, following up leads, keeping records up to date. Your team approves what matters.",
+  title: "Give your team time back with",
+  highlight: "AI agents.",
+  lede: "We build AI agents that answer customer questions, follow up with leads and keep your records up to date. Your team approves what goes out.",
   trust: reassurance,
   secondary: { label: "See how we work", href: "#how-we-work" },
 };
 
-export type Status = "neutral" | "success" | "warning";
+type Step = { icon: LucideIcon; title: string; by: string };
 
-type Step = { icon: LucideIcon; title: string; by: string; status: Status; statusLabel: string };
-
-// The hero's example. Each tab plays through its steps; the last step always
-// waits for a person, because your team stays in control.
 export const workflowUi = {
-  caption: "Example workflows: how an AI agent handles a routine task",
+  caption: "Try an example workflow",
   tabs: "Choose an example",
-  working: "Working",
-  queued: "Queued",
-  pause: "Pause the example",
-  play: "Play the example",
+  pause: "Pause examples",
+  play: "Play examples",
+  label: "Example workflow",
+  review: "Ready for review",
+  approved: "Approved",
+  approve: "Approve example",
+  retry: "Run again",
+  confirmation: "Example approved. Nothing was sent.",
 };
 
-export const workflows: { tab: string; label: string; steps: Step[] }[] = [
+export const workflows: { tab: string; draft: string; steps: Step[] }[] = [
   {
     tab: "Support",
-    label: "Example workflow · customer enquiry",
+    draft: "Hi Ada, the blue set is in stock for ₦18,000. Would you like us to reserve one?",
     steps: [
-      {
-        icon: MessageSquare,
-        title: "Customer asks about an order",
-        by: "WhatsApp message",
-        status: "neutral",
-        statusLabel: "Received",
-      },
-      {
-        icon: Search,
-        title: "Agent checks your stock and price list",
-        by: "Support agent",
-        status: "success",
-        statusLabel: "Done",
-      },
-      {
-        icon: PenLine,
-        title: "Agent drafts a reply in your tone",
-        by: "Support agent",
-        status: "success",
-        statusLabel: "Done",
-      },
-      {
-        icon: Check,
-        title: "Your team approves and sends",
-        by: "You stay in control",
-        status: "warning",
-        statusLabel: "Needs review",
-      },
+      { icon: MessageSquare, title: "A customer asks about a product", by: "WhatsApp message" },
+      { icon: Search, title: "Check stock and pricing", by: "Inventory spreadsheet" },
+      { icon: PenLine, title: "Draft a reply in your tone", by: "Support agent" },
     ],
   },
   {
     tab: "Sales",
-    label: "Example workflow · sales outreach",
+    draft: "Hi Tunde, thanks for your interest in our team plan. Are you free for a demo on Thursday?",
     steps: [
-      {
-        icon: UserSearch,
-        title: "A new prospect fits your ideal customer",
-        by: "Prospect list",
-        status: "neutral",
-        statusLabel: "Found",
-      },
-      {
-        icon: Search,
-        title: "Agent researches the business",
-        by: "Sales agent",
-        status: "success",
-        statusLabel: "Done",
-      },
-      {
-        icon: Mail,
-        title: "Agent drafts a first message",
-        by: "Sales agent",
-        status: "success",
-        statusLabel: "Done",
-      },
-      {
-        icon: Check,
-        title: "Your team approves and sends",
-        by: "You stay in control",
-        status: "warning",
-        statusLabel: "Needs review",
-      },
+      { icon: UserSearch, title: "A new lead requests a demo", by: "Website enquiry" },
+      { icon: Search, title: "Check the lead’s interests", by: "Customer records" },
+      { icon: Mail, title: "Prepare a personal follow-up", by: "Sales agent" },
     ],
   },
   {
     tab: "Operations",
-    label: "Example workflow · weekly report",
+    draft: "We fulfilled 46 orders this week. Three are waiting for collection at the Lagos branch.",
     steps: [
-      {
-        icon: CalendarClock,
-        title: "The weekly report falls due",
-        by: "Schedule",
-        status: "neutral",
-        statusLabel: "Started",
-      },
-      {
-        icon: Table,
-        title: "Agent gathers figures from your records",
-        by: "Operations agent",
-        status: "success",
-        statusLabel: "Done",
-      },
-      {
-        icon: FileText,
-        title: "Agent prepares the report",
-        by: "Operations agent",
-        status: "success",
-        statusLabel: "Done",
-      },
-      {
-        icon: Check,
-        title: "Your team reviews and shares",
-        by: "You stay in control",
-        status: "warning",
-        statusLabel: "Needs review",
-      },
+      { icon: CalendarClock, title: "The weekly report falls due", by: "Friday schedule" },
+      { icon: Table, title: "Gather the order figures", by: "Orders spreadsheet" },
+      { icon: FileText, title: "Prepare a summary for the team", by: "Operations agent" },
     ],
   },
 ];
@@ -311,9 +237,7 @@ export const privacy: {
 } = {
   eyebrow: "Data privacy",
   title: "Your data stays yours",
-  // TO CONFIRM: if you are happy to name the law, "compliant with the Nigeria
-  // Data Protection Act" is more specific than "Nigerian law".
-  lede: "Private by design and compliant with Nigerian law.",
+  lede: "Ask about access, deletion and private deployment before you share business data.",
   points: [
     {
       icon: ShieldCheck,
@@ -384,23 +308,39 @@ export const contact = {
   emailCta: "Email us",
   copy: "Copy email address",
   copied: "Email address copied",
+  copyFailed: "Select the address to copy it manually.",
   form: {
-    title: "Book a discovery call",
+    title: "Request a discovery call",
     subject: "New enquiry from magnisale.com",
+    required: "All fields are required.",
     name: "Your name",
     business: "Business name",
     contact: "Email or WhatsApp number",
     message: "What would you like to speed up?",
     messagePlaceholder: "For example: answering WhatsApp questions about orders and delivery",
-    messageHint: "A sentence or two is enough.",
+    messageHint: "A sentence or two is enough. Leave out customer details.",
+    errors: {
+      name: "Enter your name.",
+      business: "Enter your business name.",
+      contact: "Enter an email address or a WhatsApp number, including the country code if outside Nigeria.",
+      message: "Tell us briefly what you want to speed up.",
+    },
     submit: "Send enquiry",
     sending: "Sending…",
-    note: "We use your details only to reply to your enquiry.",
-    sentTitle: "Thank you. Your enquiry is with us.",
+    retry: "Try again",
+    note: "Web3Forms forwards your enquiry to us by email so we can reply.",
+    newTab: "Opens in a new tab",
+    sentTitle: "Thank you. Your enquiry was sent.",
     sentBody: "We reply within 24 hours to arrange your discovery call.",
     sentWhatsapp: "Prefer to talk now?",
-    failed: "That did not send. Please try again, or email us at",
+    failed: "We couldn’t confirm delivery. Your message is still here. Try again or email",
   },
+};
+
+export const missingPage = {
+  title: "Page not found",
+  body: "This page may have moved. Explore our AI services or tell us what you were looking for.",
+  home: "Go to the homepage",
 };
 
 export const footer = {
@@ -419,6 +359,11 @@ export const blog = {
   title: "Notes on putting AI agents to work",
   lede: "What we learn building AI agents and automated workflows for businesses in Nigeria.",
   allPosts: "All posts",
+  readTime: (minutes: number) => `${minutes} min read`,
+  readPost: "Read the article",
+  contents: "In this article",
+  backToTop: "Back to top",
+  rss: "RSS feed",
   topics: "Topics",
   topic: "Topic",
   topicLede: (topic: string) => `Everything we have written on ${topic}.`,

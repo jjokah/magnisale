@@ -3,6 +3,11 @@
 @import "@magnisale/ui/theme.css";
 
 @layer base {
+  @media (max-width: 63.99rem) {
+    html {
+      scroll-padding-top: 4rem;
+    }
+  }
   /* On phones, keeps whatever has keyboard focus clear of the fixed call to
      action bar at the bottom. */
   @media (max-width: 47.99rem) {
@@ -171,6 +176,10 @@
     border: 1px solid var(--color-line);
     border-radius: var(--radius-lg);
   }
+  .prose img[fetchpriority="high"] {
+    width: 100%;
+    aspect-ratio: auto 16 / 9;
+  }
   .prose hr {
     margin-block: 3rem;
     border-top: 1px solid var(--color-line);
@@ -235,5 +244,39 @@
   from {
     opacity: 0;
     transform: translateY(24px);
+  }
+}
+
+@layer components {
+  .workflow-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: calc(1.375rem - 1px);
+    top: calc(50% + 1.375rem);
+    height: calc(50% - 1.375rem + 1rem);
+    border-left: 2px dotted var(--color-blue-200);
+  }
+  @media (min-width: 40rem) {
+    .workflow-step:not(:last-child)::after {
+      height: calc(50% - 1.375rem + 1.25rem);
+    }
+  }
+
+  /* Without scripts, leave a complete example with no inactive controls. */
+  #workflow:not([data-ready]) :is([data-rotation], [data-approve], [aria-selected="false"]) {
+    visibility: hidden;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #workflow [role="tabpanel"]:not([inert], [data-approved]) .workflow-check {
+      animation: rise var(--duration-base) var(--ease-standard) var(--delay, 0s) both;
+    }
+    .workflow-step:nth-child(2) { --delay: 180ms; }
+    .workflow-step:nth-child(3) { --delay: 360ms; }
+  }
+  @media (max-width: 23rem) {
+    #workflow [role="tab"] {
+      padding-inline: 0;
+      font-size: var(--text-caption);
+    }
   }
 }

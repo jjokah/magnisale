@@ -2,7 +2,7 @@
 
 The website for **Magnisale**: AI agents and automated workflows for businesses in Nigeria.
 
-It is the home page plus a blog, built with Astro, React islands and Tailwind CSS v4, and published as static HTML. There is no backend: enquiries arrive through an on-page form (posted to [Web3Forms](https://web3forms.com), which forwards them by email), WhatsApp, or email.
+Astro renders the home page and blog to static HTML using React components and Tailwind CSS v4. Visitors can send enquiries through [Web3Forms](https://web3forms.com), WhatsApp or email.
 
 The look, type, components and voice follow the **Magnisale Design System 1.1**. When the two disagree, the design system is right and the site should change.
 
@@ -16,7 +16,7 @@ Each of these is a field in `src/content/site.ts`. Until it is filled in, the pa
 | `site.formKey` | A Web3Forms access key, created with the inbox that should receive enquiries. Turns on the enquiry form in the contact section. Without it, that section offers email instead. |
 | `src/content/blog/*.md` | The first published post. Turns on the Blog link (main nav, phone menu and footer), the `/blog/` pages, the RSS feed and the blog's entries in the sitemap. |
 
-Lines marked `TO CONFIRM` or `TO ADD` in `site.ts` are claims to check before they go live: the list of tools, naming the Nigeria Data Protection Act, FAQ answers on project length and what happens after the three months of maintenance, and the blog's title, lede and closing call to action (the `blog` export).
+Check the list of tools, FAQ answers and blog copy marked `TO CONFIRM` or `TO ADD` in `site.ts`. The Web3Forms access key is visible in the form markup. Confirm domain restrictions and the destination inbox with the form provider. If the provider changes, update the content security policy in `astro.config.mjs` too.
 
 ## Writing a blog post
 
@@ -42,7 +42,8 @@ draft: true
 | `tags` | Optional. Write each one in sentence case, as it should appear. Each tag gets a page at `/blog/tags/<tag>/`. |
 | `draft` | Optional. `true` shows the post in `pnpm dev:web` only and keeps it out of the build entirely. |
 
-- Start headings at `##`. The post title is the page's only top-level heading.
+- Start headings at `##`. Three or more second-level headings create a linked table of contents. Reading time uses 200 words per minute.
+- Use Markdown with relative paths or HTTP(S) links. Raw HTML and other link protocols fail the build. Put HTML examples in fenced code blocks.
 - Images go in `public/blog/<slug>/` and are linked as `/blog/<slug>/photo.jpg`, with alt text.
 - `src/content/blog/example.md` is a draft that shows every format: headings, lists, quotes, links, code, tables and images. Copy it to start a post, then run `pnpm dev:web` and open `/blog/` to preview.
 - A mistake in a post, such as a missing title, a date in the wrong format or a `#` heading, stops the build with a message naming the file. Nothing broken goes live.
@@ -65,13 +66,13 @@ src/
     sections/           Nav, Hero, WorkflowExample, Tools, Solutions, Process,
                         Privacy, Faq, Contact, Footer, MobileCta
     views/              BlogList, BlogPost
-  blog/                 posts.ts (reads and checks posts), meta.ts (types and
-                        dates), head.ts (each page's head tags), feeds.ts
+  blog/                 posts.ts, markdown.ts (validation and rendering),
+                        meta.ts (types and dates), head.ts, feeds.ts
   navigation.ts         The main nav, plus Blog once there is a post
-  hooks/                useActiveSection (highlights the nav link on screen)
+  scripts/              navigation.ts, workflow.ts, contact.ts
 ```
 
-Sections are React components rendered to plain HTML at build time. Only `Nav`, `WorkflowExample`, `Contact` and `MobileCta` ship JavaScript, through Astro's `client:*` directives.
+Small browser scripts enhance the native menu and enquiry form, highlight the current section and run the example workflows. The demo uses fictional data and keeps approvals inside the page. React runs at build time.
 
 ## Commands
 
@@ -80,6 +81,7 @@ From the repo root:
 ```bash
 pnpm install
 pnpm dev:web                           # develop at http://localhost:4321
+pnpm --filter @magnisale/web test      # blog and enquiry regression tests
 pnpm --filter @magnisale/web build     # build into apps/web/dist
 pnpm --filter @magnisale/web preview   # serve the built site
 ```
@@ -109,5 +111,5 @@ Three self-hosted files in `packages/ui/fonts/`, all under the SIL Open Font Lic
 The site is a static **Cloudflare Worker** at `magnisale.com`, configured in `wrangler.jsonc`. `.github/workflows/deploy.yml` builds `apps/web` and publishes its `dist/` whenever the site, the shared UI or the lockfile changes on `main`. First-time setup is in [infra/README.md](../../infra/README.md).
 
 - `pnpm --filter @magnisale/web preview:cloudflare` serves the last build on Cloudflare's runtime, on port 4322.
-- `public/_headers` sets response headers. Cloudflare reads it at deploy time and does not serve it.
-- `dist/404.html` is the home page, so unknown addresses (links to the old site, for example) land on the home page instead of an error page.
+- `public/_headers` sets response headers. Astro appends cache rules for the built assets to `dist/_headers`. The page policy uses hashes for the scripts and styles emitted at build time.
+- `dist/404.html` gives visitors a way back to the homepage or contact section and carries a `noindex` directive.

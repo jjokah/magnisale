@@ -8,6 +8,14 @@ allowBuilds:
   sharp: true
   workerd: true
 
+# Keep build-tool transitives on patched releases until their parents catch up.
+overrides:
+  "cross-spawn@<7.1.1": "7.1.1"
+  "minimatch@11.0.9": "11.0.10"
+  "ws@8.21.0": "8.23.0"
+  "css-what@7.0.0": "8.1.0"
+  "@esbuild-kit/core-utils>esbuild": "0.25.12"
+
 # One version of each shared dependency. Hono's typed client in particular needs
 # the same version on the API and the platform.
 catalog:

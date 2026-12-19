@@ -36,17 +36,26 @@ export function loadEnv(overrides: Partial<Record<string, string>> = {}): Env {
   if (!parsed.success) throw new Error(`Invalid environment configuration: ${parsed.error.message}`);
 
   const env = parsed.data;
+  const appUrl = new URL(env.APP_URL);
+  if (
+    !["http:", "https:"].includes(appUrl.protocol) ||
+    appUrl.username || appUrl.password || appUrl.pathname !== "/" || appUrl.search || appUrl.hash
+  ) {
+    throw new Error("APP_URL must be the platform origin, without credentials, path, query or fragment.");
+  }
   if (env.NODE_ENV === "production") {
     if (!env.DATABASE_URL) throw new Error("DATABASE_URL must be set in production.");
-    if (!env.APP_URL.startsWith("https://")) {
+    if (appUrl.protocol !== "https:") {
       throw new Error("APP_URL must be an https:// address in production, because session cookies are Secure.");
     }
-    if (!env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET.length < 32) {
+    const secret = env.BETTER_AUTH_SECRET?.trim();
+    if (!secret || secret.length < 32 || secret === DEV_AUTH_SECRET) {
       throw new Error("BETTER_AUTH_SECRET must be a random value of at least 32 characters. Generate one with: openssl rand -hex 32");
     }
   }
   return {
     ...env,
+    APP_URL: appUrl.origin,
     DATABASE_URL: env.DATABASE_URL ?? DEV_DATABASE_URL,
     BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET ?? DEV_AUTH_SECRET,
   };

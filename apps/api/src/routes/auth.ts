@@ -1,7 +1,5 @@
-import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { CLIENT_IP_HEADER, createCompanyForUser, PRIVACY_VERSION } from "@magnisale/auth";
-import { companies, users } from "@magnisale/db";
+import { CLIENT_IP_HEADER, CompanyAlreadyExistsError, createCompanyForUser } from "@magnisale/auth";
 import { onboardingSchema } from "@magnisale/validation";
 import type { AppEnv } from "../context.js";
 import { clientAddress, limitBody } from "../middleware/security.js";
@@ -21,29 +19,23 @@ export const authHandler = new Hono<AppEnv>()
 
 /** The signed-in person, under /api/v1/account. */
 export const accountRoutes = new Hono<AppEnv>()
-  .get("/me", requireUser, async (c) => {
-    const { user, companyId } = c.var.session;
-    const [company] = companyId
-      ? await c.var.deps.db.select().from(companies).where(eq(companies.id, companyId)).limit(1)
-      : [];
-    return c.json({
-      user,
-      company: company ? { id: company.id, name: company.name } : null,
-      needsOnboarding: !company,
-    });
+  .get("/me", requireUser, (c) => {
+    const { user, company } = c.var.session;
+    return c.json({ user, company, needsOnboarding: !company });
   })
 
   // Google sign-ups arrive with no company and no consent yet.
   .post("/onboarding", requireUser, validate("json", onboardingSchema), async (c) => {
-    const { user, companyId } = c.var.session;
-    if (companyId) return c.json({ detail: "Your organisation is already set up." }, 409);
+    const { user, company } = c.var.session;
+    const conflict = { detail: "Your organisation is already set up." };
+    if (company) return c.json(conflict, 409);
 
-    const { companyName } = c.req.valid("json");
-    const deps = c.var.deps;
-    await deps.db
-      .update(users)
-      .set({ consentAt: new Date(), consentVersion: PRIVACY_VERSION })
-      .where(eq(users.id, user.id));
-    await createCompanyForUser(deps, user.id, companyName);
+    const { companyName, consent } = c.req.valid("json");
+    try {
+      await createCompanyForUser(c.var.deps, user.id, companyName, consent);
+    } catch (error) {
+      if (error instanceof CompanyAlreadyExistsError) return c.json(conflict, 409);
+      throw error;
+    }
     return c.json({ ok: true as const });
   });

@@ -7,6 +7,7 @@ import type {
   Source,
   StoredField,
 } from "@magnisale/profiler";
+import { memo } from "react";
 
 function Chips({ items }: { items: string[] }) {
   return (
@@ -20,7 +21,24 @@ function Chips({ items }: { items: string[] }) {
   );
 }
 
-const outward = "font-medium text-action underline underline-offset-4 break-words";
+const outward = "font-medium text-action underline underline-offset-4 wrap-anywhere";
+
+function WebLink({ address, label }: { address: string; label?: string }) {
+  let url: URL;
+  try {
+    url = new URL(address);
+  } catch {
+    return <span>{address}</span>;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return <span>{address}</span>;
+  return (
+    <a href={url.href} target="_blank" rel="noopener noreferrer" className="wrap-anywhere">
+      <span className={outward}>{label ?? url.href.replace(/^https?:\/\//, "")}</span>
+      {label && <span className="ml-2 text-small text-fg-muted">{url.host}</span>}
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  );
+}
 
 function CollectionView({ def, items }: { def: CollectionFieldDef; items: CollectionItem[] }) {
   return (
@@ -49,7 +67,9 @@ function CollectionView({ def, items }: { def: CollectionFieldDef; items: Collec
   );
 }
 
-export function FieldValueView({ def, stored }: { def: FieldDef; stored: StoredField }) {
+// A collection can contain hundreds of values. Keep it stable while filters or
+// editor controls change around it.
+export const FieldValueView = memo(function FieldValueView({ def, stored }: { def: FieldDef; stored: StoredField }) {
   const value = stored.value;
   switch (def.kind) {
     case "tags":
@@ -61,21 +81,15 @@ export function FieldValueView({ def, stored }: { def: FieldDef; stored: StoredF
     case "links":
       return (
         <ul className="flex flex-col gap-1">
-          {(value as LinkValue[]).map((link) => (
-            <li key={link.url}>
-              <a href={link.url} target="_blank" rel="noopener noreferrer" className={outward}>
-                {link.label}
-              </a>
+          {(value as LinkValue[]).map((link, index) => (
+            <li key={index}>
+              <WebLink address={link.url} label={link.label} />
             </li>
           ))}
         </ul>
       );
     case "url":
-      return (
-        <a href={value as string} target="_blank" rel="noopener noreferrer" className={outward}>
-          {(value as string).replace(/^https?:\/\//, "")}
-        </a>
-      );
+      return <WebLink address={value as string} />;
     case "email":
       return (
         <a href={`mailto:${value as string}`} className={outward}>
@@ -95,7 +109,7 @@ export function FieldValueView({ def, stored }: { def: FieldDef; stored: StoredF
     default:
       return <p>{String(value)}</p>;
   }
-}
+});
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 

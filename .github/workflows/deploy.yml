@@ -51,14 +51,14 @@ jobs:
             files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
             shared='^(pnpm-lock\.yaml|pnpm-workspace\.yaml|package\.json|turbo\.json|packages/config/|packages/ui/)'
             if grep -Eq "$shared|^apps/web/|^\.github/workflows/deploy\.yml$" <<< "$files"; then web=true; fi
-            if grep -Eq "$shared|^apps/(api|platform|workers)/|^packages/|^docker/|^infra/gcp/vm-deploy\.sh" <<< "$files"; then platform=true; fi
+            if grep -Eq "$shared|^apps/(api|platform|workers)/|^packages/|^docker/|^\.dockerignore$|^infra/gcp/vm-deploy\.sh" <<< "$files"; then platform=true; fi
           fi
           echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "platform=$platform" >> "$GITHUB_OUTPUT"
 
   web:
     needs: [checks, changes]
-    if: needs.changes.outputs.web == 'true' && vars.CLOUDFLARE_ACCOUNT_ID != ''
+    if: github.ref == 'refs/heads/main' && needs.changes.outputs.web == 'true' && vars.CLOUDFLARE_ACCOUNT_ID != ''
     runs-on: ubuntu-latest
     env:
       ASTRO_TELEMETRY_DISABLED: 1
@@ -83,7 +83,7 @@ jobs:
 
   platform:
     needs: [checks, changes]
-    if: needs.changes.outputs.platform == 'true' && vars.GCP_PROJECT_ID != ''
+    if: github.ref == 'refs/heads/main' && needs.changes.outputs.platform == 'true' && vars.GCP_PROJECT_ID != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -95,16 +95,23 @@ jobs:
       VM: magnisale-platform
     steps:
       - uses: actions/checkout@v7
+      # Build before creating the temporary credentials file in the workspace.
+      - name: Build the images and validate the proxy configuration
+        run: |
+          for service in api workers caddy; do
+            docker build -f "docker/$service.Dockerfile" -t "$REGISTRY/$service:$GITHUB_SHA" .
+          done
+          docker run --rm --network none --entrypoint caddy "$REGISTRY/caddy:$GITHUB_SHA" \
+            validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
       - uses: google-github-actions/setup-gcloud@v3
       - run: gcloud auth configure-docker "$REGISTRY_HOST" --quiet
-      - name: Build and push the images
+      - name: Push the images
         run: |
           for service in api workers caddy; do
-            docker build -f "docker/$service.Dockerfile" -t "$REGISTRY/$service:$GITHUB_SHA" .
             docker push "$REGISTRY/$service:$GITHUB_SHA"
           done
       - name: Roll out on the VM

@@ -23,7 +23,7 @@ export interface AppDeps {
 
 export interface SessionContext {
   user: { id: string; email: string; name: string; isStaff: boolean };
-  companyId: string | null;
+  company: { id: string; name: string; role: string } | null;
 }
 
 export type AppEnv = {
@@ -64,6 +64,7 @@ export function createDeps(env: Env, overrides: DepsOverrides = {}): AppDeps {
     secureCookies: env.NODE_ENV === "production",
     google,
     rateLimit: { max: env.RATE_LIMIT_AUTH_MAX, windowSeconds: env.RATE_LIMIT_AUTH_WINDOW_SECONDS },
+    resetEmailAvailable: mailer.available !== false,
     sendEmail: (mail) => mailer.send(mail),
     seedCompany: seedProfile,
     onError: (message, error) => log.error(message, error),

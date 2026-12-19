@@ -9,8 +9,8 @@ app.magnisale.com  → Cloudflare → Tunnel → Google Cloud VM
 - **The site** is a static Cloudflare Worker, so it stays up if the VM is down.
 - **The VM has no public web ports.** `cloudflared` connects out to Cloudflare, and admin SSH goes through Google's IAP.
 - **Deploys are automatic.** A push to `main` runs the checks in `.github/workflows/deploy.yml`, then ships whichever of the two changed. Each side stays off until its repo variable is set.
-- **A failed platform release rolls back** to the previous one on its own.
-- **Backups** are daily disk snapshots kept for 14 days, inside the 30-day deletion promise.
+- **A failed platform health check triggers rollback** of the image tags, Compose file and environment. Database migrations only move forward.
+- **Backups** are daily disk snapshots scheduled for 14-day retention.
 
 ## First-time setup
 
@@ -137,3 +137,25 @@ sudo docker compose --env-file .env --env-file release.env -f compose.yaml logs 
 
 - Cloudflare's free plan caps a request body at 100 MB and waits about 100 seconds for a response. Profiler uploads should send one file per request, and long work belongs in the workers.
 - `e2-small` has 2 GB of memory plus 2 GB of swap. If file parsing strains it in milestone 2, stop the VM and change it to `e2-medium`.
+
+## Sign-in and recovery
+
+The public [capabilities endpoint](https://app.magnisale.com/api/v1/meta) returns booleans for `google` and `passwordReset`. They indicate configuration, not the result of a live delivery or sign-in. The sign-in page uses the same flags. Both providers are optional for email and password sign-in.
+
+1. In the [Google Auth Platform](https://console.cloud.google.com/auth/clients?project=magnisale), use a Web application client for Magnisale. Register the exact redirect URI `https://app.magnisale.com/api/auth/callback/google`. Link the [homepage](https://magnisale.com/) and [privacy notice](https://app.magnisale.com/privacy) on the branding screen. Use the existing business contact and check that the audience includes the intended users.
+2. Use the hidden prompts in `infra/gcp/set-secret.ps1` for `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SMTP_URL` and `MAIL_FROM`. Keep the entire existing Secret Manager environment intact. Use a dedicated verified sender and an authenticated TLS connection. Percent-encode special characters in the username and password. Never include credentials in a workflow argument, commit or log.
+3. Deploy the platform from `main`. Verify Google sign-in with a designated test identity, including the return to the app. Use a disposable account at a monitored address to verify receipt of one reset link and rejection of reuse. Check that the URL uses the production origin. Delete only the test organisation.
+4. Submit a labelled test enquiry from the website and confirm its arrival in the intended inbox. Check provider-side domain restrictions and spam filtering in Web3Forms.
+
+### Google token storage
+
+The first healthy release with the encrypted reader runs `node index.js google-tokens --apply` in the API container. It counts eligible Google access and refresh tokens, processes legacy records in batches and checks for remaining matches. No token contents are printed. The VM records success in `/opt/magnisale/.google-tokens-v1`. An interrupted upgrade is safe to retry. An upgrade failure reports a failed workflow but leaves the healthy release running.
+
+For a read-only check on the VM, run the following command. Add `--apply` to retry the upgrade manually.
+
+```bash
+cd /opt/magnisale
+sudo docker compose --env-file .env --env-file release.env -f compose.yaml exec -T api node index.js google-tokens
+```
+
+Keep `BETTER_AUTH_SECRET` stable and use a release that understands encrypted credentials when rolling back. After restoring an older database snapshot, repeat the read-only check before reopening the service.

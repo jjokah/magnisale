@@ -2,9 +2,9 @@ import { Button, ErrorNote, SuccessNote, TextField } from "@magnisale/ui";
 import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { AuthLayout, GoogleButton } from "../../components/AuthLayout";
+import { AuthLayout, PasswordField, GoogleButton } from "../../components/AuthLayout";
 import { errorMessage } from "../../lib/api";
-import { authCall, authClient, refreshMe } from "../../lib/auth";
+import { authCall, authClient, sessionStarted } from "../../lib/auth";
 
 export const Route = createFileRoute("/_auth/sign-in")({
   validateSearch: (search: Record<string, unknown>): { reset?: boolean; error?: string } => ({
@@ -28,7 +28,7 @@ function SignIn() {
   const signIn = useMutation({
     mutationFn: () => authCall(authClient.signIn.email({ email, password })),
     onSuccess: async () => {
-      await refreshMe();
+      await sessionStarted();
       await navigate({ to: "/", replace: true });
     },
   });
@@ -46,7 +46,7 @@ function SignIn() {
         {error && <ErrorNote message={googleError(error)} />}
         {signIn.isError && <ErrorNote message={errorMessage(signIn.error)} />}
         <TextField label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <TextField label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordField label="Password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         <Button type="submit" disabled={signIn.isPending} className="w-full">
           {signIn.isPending ? "Signing in…" : "Sign in"}
         </Button>

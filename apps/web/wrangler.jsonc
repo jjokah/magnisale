@@ -7,7 +7,7 @@
     "directory": "./dist/",
     // /blog redirects to /blog/, which is served from blog/index.html.
     "html_handling": "force-trailing-slash",
-    // dist/404.html is the home page, served with a 404 status.
+    // Serve dist/404.html with a 404 status and links back to the site.
     "not_found_handling": "404-page"
   },
   "workers_dev": false,

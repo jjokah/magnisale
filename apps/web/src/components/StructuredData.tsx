@@ -1,4 +1,5 @@
 import { faq, site } from "../content/site";
+import { readingMinutes } from "../blog/meta";
 import { postPath, type Route } from "../routes";
 
 // Search engines read this. It is built from content.ts and the posts, so it
@@ -48,7 +49,9 @@ function data(route: Route) {
       datePublished: post.date,
       url,
       mainEntityOfPage: url,
-      image: organization.image,
+      image: post.shareImage?.url ?? organization.image,
+      wordCount: post.wordCount,
+      timeRequired: `PT${readingMinutes(post)}M`,
       inLanguage: "en-GB",
       ...(post.tags.length > 0 && { keywords: post.tags.map((tag) => tag.label).join(", ") }),
       author: publisher,

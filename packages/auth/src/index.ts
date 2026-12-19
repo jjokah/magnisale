@@ -3,11 +3,13 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { organization } from "better-auth/plugins";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { companies, memberships, schema, setCompany, type Db, type Tx } from "@magnisale/db";
+import { companies, memberships, schema, setCompany, users, verifications, type Db, type Tx } from "@magnisale/db";
+import { PRIVACY_VERSION } from "@magnisale/validation";
 
-/** Bump when the privacy notice changes materially. Stored with each consent. */
-export const PRIVACY_VERSION = "2026-11-draft";
+export { countLegacyGoogleTokens, upgradeGoogleTokens } from "./google-tokens.js";
+export { PRIVACY_VERSION };
 
 /**
  * The client address the API worked out from its trusted proxy. The API strips
@@ -19,6 +21,7 @@ const RESET_TTL_SECONDS = 60 * 60;
 const SESSION_DAYS = 30;
 
 const signUpExtras = z.object({
+  name: z.string().trim().min(1, "Enter your name.").max(200, "Keep your name under 200 characters."),
   companyName: z.string().trim().min(1, "Enter your company name.").max(200, "Keep the name under 200 characters."),
   consent: z.literal(true, "Please agree to the privacy notice to continue."),
 });
@@ -30,6 +33,7 @@ export interface AuthDeps {
   secureCookies: boolean;
   google: { clientId: string; clientSecret: string } | null;
   rateLimit: { max: number; windowSeconds: number };
+  resetEmailAvailable: boolean;
   sendEmail(mail: { to: string; subject: string; text: string }): Promise<void>;
   /** Lays out what a new company starts with. Runs in the creating transaction. */
   seedCompany(tx: Tx, companyId: string, name: string): Promise<void>;
@@ -45,16 +49,32 @@ function slugFor(name: string): string {
   return `${base || "company"}-${randomBytes(4).toString("hex")}`;
 }
 
+export class CompanyAlreadyExistsError extends Error {}
+
 /** Creates a company with this user as its owner. The unique index allows only one. */
 export async function createCompanyForUser(
   deps: Pick<AuthDeps, "db" | "seedCompany">,
   userId: string,
   name: string,
+  onboardingConsent?: true,
 ): Promise<string> {
   return deps.db.transaction(async (tx) => {
     const [company] = await tx.insert(companies).values({ name, slug: slugFor(name) }).returning({ id: companies.id });
     const companyId = company!.id;
-    await tx.insert(memberships).values({ organizationId: companyId, userId, role: "owner" });
+    const [membership] = await tx
+      .insert(memberships)
+      .values({ organizationId: companyId, userId, role: "owner" })
+      .onConflictDoNothing({ target: memberships.userId })
+      .returning({ id: memberships.id });
+    // Concurrent welcome requests can both arrive before the membership exists.
+    // Roll back the extra company and leave the original consent untouched.
+    if (!membership) throw new CompanyAlreadyExistsError();
+    if (onboardingConsent) {
+      await tx
+        .update(users)
+        .set({ consentAt: new Date(), consentVersion: PRIVACY_VERSION })
+        .where(eq(users.id, userId));
+    }
     await setCompany(tx, companyId);
     await deps.seedCompany(tx, companyId, name);
     return companyId;
@@ -84,12 +104,18 @@ export function createAuth(deps: AuthDeps) {
     session: { modelName: "sessions", expiresIn: SESSION_DAYS * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
     account: {
       modelName: "accounts",
+      encryptOAuthTokens: true,
       // Sign-up does not prove email ownership, so someone could register a
       // victim's address and wait. A Google sign-in never joins an existing
       // account by email alone.
       accountLinking: { enabled: true, disableImplicitLinking: true },
     },
-    verification: { modelName: "verifications" },
+    verification: {
+      modelName: "verifications",
+      // Keep OAuth state keys unchanged across a deployment. Better Auth also
+      // checks legacy plaintext reset identifiers until those links expire.
+      storeIdentifier: { default: "plain", overrides: { "reset-password:": "hashed" } },
+    },
 
     emailAndPassword: {
       enabled: true,
@@ -98,6 +124,11 @@ export function createAuth(deps: AuthDeps) {
       autoSignIn: true,
       revokeSessionsOnPasswordReset: true,
       resetPasswordTokenExpiresIn: RESET_TTL_SECONDS,
+      onPasswordReset: async ({ user }) => {
+        // Better Auth consumes the link that was used. Retire any other reset
+        // links issued to this account before the password changed, too.
+        await db.delete(verifications).where(eq(verifications.value, user.id));
+      },
       sendResetPassword: async ({ user, token }) => {
         const link = new URL("/reset-password", deps.baseUrl);
         link.searchParams.set("token", token);
@@ -106,7 +137,7 @@ export function createAuth(deps: AuthDeps) {
           .sendEmail({
             to: user.email,
             subject: "Reset your Magnisale password",
-            text: `Hello ${user.name},\n\nUse this link to choose a new password. It works once, for one hour:\n\n${link}\n\nIf you did not ask for this, you can ignore this email.\n\nMagnisale`,
+            text: `Use this link to choose a new Magnisale password. It works once, for one hour:\n\n${link}\n\nIf you did not ask for this, you can ignore this email.\n\nMagnisale`,
           })
           .catch((error: unknown) => deps.onError("Could not send the reset email", error));
       },
@@ -146,7 +177,7 @@ export function createAuth(deps: AuthDeps) {
           // Google sign-ups give consent on the welcome step instead.
           before: async (user, ctx) => {
             if (ctx?.path !== "/sign-up/email") return { data: user };
-            return { data: { ...user, consentAt: new Date(), consentVersion: PRIVACY_VERSION } };
+            return { data: { ...user, name: user.name.trim(), consentAt: new Date(), consentVersion: PRIVACY_VERSION } };
           },
         },
       },
@@ -154,6 +185,13 @@ export function createAuth(deps: AuthDeps) {
 
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // Give every address the same response before looking up the account.
+        if (ctx.path === "/request-password-reset" && !deps.resetEmailAvailable) {
+          throw new APIError("SERVICE_UNAVAILABLE", {
+            code: "RESET_EMAIL_UNAVAILABLE",
+            message: "We can’t send password reset emails right now. Please try again later.",
+          });
+        }
         if (ctx.path !== "/sign-up/email") return;
         const extras = signUpExtras.safeParse(ctx.body);
         if (!extras.success) {

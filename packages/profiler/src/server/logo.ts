@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import sharp from "sharp";
-import { companyAssets, withCompany, type Db } from "@magnisale/db";
+import { companyAssets, withCompany, type Db, type Tx } from "@magnisale/db";
 import { getField } from "../fields.js";
 import type { ImageValue } from "../values.js";
 import { ownerSource, writeFieldInTx } from "./store.js";
@@ -44,19 +44,22 @@ export async function saveLogo(db: Db, companyId: string, png: Buffer): Promise<
 }
 
 export async function readLogo(db: Db, companyId: string) {
-  const [asset] = await withCompany(db, companyId, (tx) =>
-    tx
-      .select()
-      .from(companyAssets)
-      .where(and(eq(companyAssets.companyId, companyId), eq(companyAssets.kind, "logo")))
-      .limit(1),
-  );
+  return withCompany(db, companyId, (tx) => readLogoInTx(tx, companyId));
+}
+
+/** Read within an existing company-scoped transaction, e.g. an export. */
+export async function readLogoInTx(tx: Tx, companyId: string) {
+  const [asset] = await tx
+    .select()
+    .from(companyAssets)
+    .where(and(eq(companyAssets.companyId, companyId), eq(companyAssets.kind, "logo")))
+    .limit(1);
   return asset ?? null;
 }
 
-export async function removeLogo(db: Db, companyId: string): Promise<void> {
-  await withCompany(db, companyId, async (tx) => {
+export async function removeLogo(db: Db, companyId: string) {
+  return withCompany(db, companyId, async (tx) => {
     await tx.delete(companyAssets).where(and(eq(companyAssets.companyId, companyId), eq(companyAssets.kind, "logo")));
-    await writeFieldInTx(tx, companyId, getField("identity.logo")!, null, ownerSource());
+    return writeFieldInTx(tx, companyId, getField("identity.logo")!, null, ownerSource());
   });
 }

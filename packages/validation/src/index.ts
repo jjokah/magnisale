@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+/** Effective date shown on the notice and recorded with each new consent. */
+export const PRIVACY_VERSION = "2026-12-19";
+
 /** Finishing set-up after a Google sign-up. */
 export const onboardingSchema = z.object({
   companyName: z.string().trim().min(1, "Enter your company name.").max(200, "Keep the name under 200 characters."),
