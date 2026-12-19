@@ -42,6 +42,12 @@ The dependency findings included development and build tools. The lockfile and t
 ## Release follow-up
 
 - The [privacy notice](apps/platform/src/content/privacy.ts) covers both the website and Profiler. It describes the current fields, providers and backup schedule. The shared effective date is recorded for new agreements. The review did not certify legal compliance.
-- The sign-in and recovery screens reflect server configuration. Verify actual inbox receipt and Google sign-in separately using the [hosting runbook](infra/README.md).
+- The sign-in and recovery screens reflect server configuration. The [hosting runbook](infra/README.md) covers the steps to verify actual delivery and authentication.
 - The deployment checks for older Google grants after the new API passes its health check. The upgrade uses the existing authentication secret, skips previously encrypted fields and can be repeated. The administrative command was exercised against disposable data.
 - Platform releases now validate Caddy, keep temporary deployment credentials out of builds and restore the previous image tags and environment on a failed health check. Rollback was exercised with simulated failures. A restore drill on a separate disk and field measurements on real mobile networks remain useful operational follow-ups.
+
+## Production checks on 19 December 2026
+
+- [The release workflow](https://github.com/jjokah/magnisale/actions/runs/50476955190) passed both production deployments. The VM reported the Google token storage upgrade completed. Its daily snapshot schedule is attached to the platform disk, with 14-day retention.
+- The deployed enquiry form returned success. The matching test message arrived in the intended inbox. Both public privacy links pointed to the current notice.
+- The API health check returned 200. Private responses and existing hashed files carried the expected cache headers. A missing platform script returned 404 with a four-hour CDN cache lifetime. Caddy now explicitly sets `no-store` on error responses.

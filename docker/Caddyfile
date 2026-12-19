@@ -11,6 +11,14 @@
 :80 {
 	encode zstd gzip
 
+	# Cloudflare can add its own cache lifetime to a missing JS chunk unless
+	# the error response itself opts out. Caddy runs errors on a separate route.
+	handle_errors {
+		header Cache-Control "no-store"
+		header X-Content-Type-Options nosniff
+		respond "{err.status_code} {err.status_text}" {err.status_code}
+	}
+
 	handle /api/* {
 		reverse_proxy api:8080 {
 			# One address only, Cloudflare's view of the visitor. Anything a
