@@ -244,6 +244,15 @@ describe("Google sign-in", () => {
     expect(await t.deps.db.select().from(users)).toHaveLength(0);
   });
 
+  it("asks which Google account to use and returns to the configured origin", async () => {
+    const response = await new Browser(t).auth("/sign-in/social", { provider: "google", callbackURL: "/" });
+    expect(response.status).toBe(200);
+    const url = new URL((await response.json()).url);
+    expect(url.hostname).toBe("accounts.google.com");
+    expect(url.searchParams.get("prompt")).toBe("select_account");
+    expect(url.searchParams.get("redirect_uri")).toBe(ORIGIN + "/api/auth/callback/google");
+  });
+
   it("sends a new Google user through onboarding, with consent", async () => {
     const browser = new Browser(t);
     await browser.signInWithGoogle();

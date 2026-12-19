@@ -1,10 +1,8 @@
 import { ErrorNote } from "@magnisale/ui";
-import { useMutation } from "@tanstack/react-query";
-import { Link, Navigate, Outlet, useNavigate } from "@tanstack/react-router";
+import { Link, Navigate, Outlet } from "@tanstack/react-router";
 import { Building2, LogOut, Settings } from "lucide-react";
 import { errorMessage } from "../lib/api";
-import { authCall, authClient, useMe } from "../lib/auth";
-import { clearSession, notifySessionChange } from "../lib/query";
+import { useMe, useSignOut } from "../lib/auth";
 import { Logo } from "./Logo";
 
 const NAV = [
@@ -14,15 +12,7 @@ const NAV = [
 
 export function AppShell() {
   const me = useMe();
-  const navigate = useNavigate();
-  const signOut = useMutation({
-    mutationFn: () => authCall(authClient.signOut()),
-    onSuccess: async () => {
-      clearSession();
-      notifySessionChange();
-      await navigate({ to: "/sign-in", replace: true });
-    },
-  });
+  const signOut = useSignOut();
 
   if (me.data === null) return <Navigate to="/sign-in" replace />;
   if (me.data?.needsOnboarding) return <Navigate to="/welcome" replace />;

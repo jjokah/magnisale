@@ -23,7 +23,7 @@ This review covers the marketing site, customer platform, API, account and profi
 | --- | ---: | ---: |
 | Homepage JavaScript, including inline scripts | 249.1 kB | 5.8 kB |
 | External JavaScript requests on initial homepage load | 7 | 1 |
-| Initial Profiler route chunk, gzip | 30.82 kB | 9.85 kB |
+| Initial Profiler route chunk, gzip | 30.82 kB | 9.86 kB |
 | Extra profile reads after one ordinary field save | 1 | 0 |
 | Advisories reported by `pnpm audit` | 9 | 0 |
 
@@ -33,7 +33,7 @@ The dependency findings included development and build tools. The lockfile and t
 
 ## Verification
 
-- `pnpm test` passed all 150 tests across eight suites with an isolated PostgreSQL 17 instance. Type checks, lint, all four production builds and the dependency audit passed.
+- `pnpm test` passed all 151 tests across eight suites with an isolated PostgreSQL 17 instance. Type checks, lint, all four production builds and the dependency audit passed.
 - Local Chrome checks covered desktop and mobile layouts from 320 to 1440 pixels, keyboard and reduced-motion behaviour, native form submission, simulated failure and retry, articles and recovery from missing links.
 - A disposable account exercised sign-up, sign-in, cross-tab sign-out, editing, search, copying, logo upload, renaming, JSON download, deletion cancellation and confirmed deletion. The download contained the edited profile and logo.
 - Automated axe checks found no violations across 17 sampled page and dialog states after fixes. Screen-reader testing and physical-device checks remain useful.
@@ -51,3 +51,4 @@ The dependency findings included development and build tools. The lockfile and t
 - [The release workflow](https://github.com/jjokah/magnisale/actions/runs/50476955190) passed both production deployments. The VM reported the Google token storage upgrade completed. Its daily snapshot schedule is attached to the platform disk, with 14-day retention.
 - The deployed enquiry form returned success. The matching test message arrived in the intended inbox. Both public privacy links pointed to the current notice.
 - The API health check returned 200. Private responses and existing hashed files carried the expected cache headers. A missing platform script returned 404 with a four-hour CDN cache lifetime. Caddy now explicitly sets `no-store` on error responses.
+- After [the follow-up release](https://github.com/jjokah/magnisale/actions/runs/50478259154), a fresh missing script returned 404 with `no-store` and Cloudflare reported a cache bypass. A live Google sign-in returned to the onboarding screen. No organisation details or consent were submitted. The shared Google project’s branding was left unchanged.

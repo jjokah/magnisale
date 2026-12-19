@@ -1,7 +1,8 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { createAuthClient } from "better-auth/react";
 import { api, ApiError, call } from "./api";
-import { ME_KEY, notifySessionChange, queryClient } from "./query";
+import { clearSession, ME_KEY, notifySessionChange, queryClient } from "./query";
 
 export const authClient = createAuthClient({ basePath: "/api/auth" });
 
@@ -55,6 +56,18 @@ export const meQuery = queryOptions({
 });
 
 export const useMe = () => useQuery(meQuery);
+
+export function useSignOut() {
+  const navigate = useNavigate();
+  return useMutation({
+    mutationFn: () => authCall(authClient.signOut()),
+    onSuccess: async () => {
+      clearSession();
+      notifySessionChange();
+      await navigate({ to: "/sign-in", replace: true });
+    },
+  });
+}
 
 /** Reads who is signed in afresh, after anything that changes it. */
 export const refreshMe = () => queryClient.fetchQuery({ ...meQuery, staleTime: 0 });

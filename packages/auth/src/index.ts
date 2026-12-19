@@ -143,7 +143,8 @@ export function createAuth(deps: AuthDeps) {
       },
     },
 
-    socialProviders: deps.google ? { google: deps.google } : {},
+    // A shared browser may have an active Google account from another app.
+    socialProviders: deps.google ? { google: { ...deps.google, prompt: "select_account" } } : {},
 
     rateLimit: {
       enabled: true,
