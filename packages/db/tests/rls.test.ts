@@ -38,6 +38,19 @@ describe("row-level security", () => {
     expect(rows[0]).toEqual({ rolsuper: false, rolbypassrls: false });
   });
 
+  it("protects every table that holds a company's content", async () => {
+    // Accounts are looked up before a company is known, so these two are exempt.
+    const { rows } = await owner.query(
+      `select c.relname, c.relrowsecurity and c.relforcerowsecurity as forced
+         from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attname = 'company_id' and not a.attisdropped
+        where c.relkind = 'r' and c.relnamespace = 'public'::regnamespace and c.relname not in ('memberships', 'invitations')
+        order by 1`,
+    );
+    expect(rows).toEqual(
+      ["company_assets", "profile_sections", "profile_suggestions", "website_imports"].map((relname) => ({ relname, forced: true })),
+    );
+  });
+
   it("returns nothing without a company context", async () => {
     expect(await db.select().from(profileSections)).toHaveLength(0);
     expect(await db.select().from(companyAssets)).toHaveLength(0);

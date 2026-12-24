@@ -43,7 +43,7 @@ if (process.argv[2] === "google-tokens") {
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.once(signal, () => {
       server.close(() => {
-        void deps.pool.end().then(() => process.exit(0));
+        void deps.jobs.stop().then(() => deps.pool.end()).then(() => process.exit(0));
       });
     });
   }
