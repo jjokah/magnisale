@@ -11,4 +11,6 @@
 !.env.example
 gha-creds-*.json
 .playwright-mcp
+**/playwright-report
+**/test-results
 *.log

@@ -10,7 +10,7 @@ export default defineConfig({
     strictPort: true,
     // Same origin as in production, where Caddy routes /api to the API.
     proxy: {
-      "/api": { target: "http://127.0.0.1:8080", xfwd: true },
+      "/api": { target: `http://127.0.0.1:${process.env.API_PORT ?? 8080}`, xfwd: true },
     },
   },
 });

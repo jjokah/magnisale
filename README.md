@@ -8,6 +8,7 @@ apps/
   platform/       React + Vite + TanStack Router, app.magnisale.com
   api/            Hono API, served at app.magnisale.com/api
   workers/        Background jobs on pg-boss, and the migrate step
+  e2e/            Browser tests for the platform (Playwright)
 packages/
   ui/             Design System 1.1: tokens, fonts, React components
   db/             Drizzle schema, migrations, row-level security, withCompany
@@ -57,12 +58,15 @@ pnpm dev            # API, workers and platform
 pnpm dev:web        # the marketing site
 pnpm test           # needs the database; uses a separate magnisale_test database
 pnpm --filter @magnisale/web --filter @magnisale/platform test  # frontend tests without Postgres
+pnpm test:e2e       # browser tests of the platform; needs the database
 pnpm typecheck
 pnpm lint
 pnpm build
 pnpm db:generate    # write a migration after changing packages/db/src/schema
 pnpm db:migrate     # apply migrations
 ```
+
+Before the first `pnpm test:e2e`, download the browser with `pnpm --filter @magnisale/e2e browser:install`. The tests build the API and platform, run them on their own ports (8090 and 5183) and use a separate `magnisale_e2e` database, which every run empties. The addresses are fixed to this machine, and Google and email are switched off, so the tests cannot reach production. CI runs them on every pull request and before each deploy.
 
 ## How it fits together
 
