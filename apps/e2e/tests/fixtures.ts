@@ -22,7 +22,9 @@ export function newAccount(): Account {
 }
 
 export async function signIn(page: Page, { email, password }: Pick<Account, "email" | "password">): Promise<void> {
-  await page.getByLabel("Email").fill(email);
+  // Sign-up has similar fields. Wait for this page, or they could be filled instead.
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 }
