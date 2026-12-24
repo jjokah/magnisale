@@ -1,0 +1,21 @@
+{
+  "name": "@magnisale/e2e",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Browser tests for the customer platform.",
+  "scripts": {
+    "browser:install": "playwright install --only-shell chromium",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@magnisale/config": "workspace:*",
+    "@magnisale/db": "workspace:*",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "pg": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -38,6 +38,41 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  # The customer platform in a real browser, against its own disposable database.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: magnisale
+          POSTGRES_PASSWORD: magnisale
+          POSTGRES_DB: magnisale
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U magnisale"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @magnisale/e2e browser:install --with-deps
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: browser-report
+          path: apps/e2e/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+
   docker:
     runs-on: ubuntu-latest
     steps:

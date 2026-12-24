@@ -9,9 +9,13 @@ export const TEST_DATABASE_URL =
 export const TEST_OWNER_DATABASE_URL =
   process.env.TEST_OWNER_DATABASE_URL ?? "postgres://magnisale:magnisale@localhost:5433/magnisale_test";
 
-/** Creates the test database if needed and applies migrations. */
 export async function prepareTestDatabase(): Promise<void> {
-  const url = new URL(TEST_OWNER_DATABASE_URL);
+  await createTestDatabase(TEST_OWNER_DATABASE_URL, new URL(TEST_DATABASE_URL).password);
+}
+
+/** Creates a test database if needed and applies migrations. */
+export async function createTestDatabase(ownerUrl: string, appPassword: string): Promise<void> {
+  const url = new URL(ownerUrl);
   const name = url.pathname.slice(1);
   url.pathname = "/postgres";
 
@@ -23,7 +27,7 @@ export async function prepareTestDatabase(): Promise<void> {
   } finally {
     await admin.end();
   }
-  await runMigrations({ ownerUrl: TEST_OWNER_DATABASE_URL, appPassword: new URL(TEST_DATABASE_URL).password });
+  await runMigrations({ ownerUrl, appPassword });
 }
 
 export async function truncateAll(owner: pg.Pool): Promise<void> {
