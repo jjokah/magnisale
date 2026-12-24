@@ -31,7 +31,7 @@ const noServerCode = {
 };
 
 export default defineConfig([
-  globalIgnores(["**/dist", "**/node_modules", "**/.astro", "**/.turbo", ".playwright-mcp", "**/routeTree.gen.ts"]),
+  globalIgnores(["**/dist", "**/node_modules", "**/.astro", "**/.turbo", ".playwright-mcp", "**/playwright-report", "**/test-results", "**/routeTree.gen.ts"]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, tseslint.configs.recommended],

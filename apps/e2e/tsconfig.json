@@ -1,0 +1,7 @@
+{
+  "extends": "@magnisale/config/tsconfig/react.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["tests", "*.ts"]
+}
