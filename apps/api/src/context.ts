@@ -3,6 +3,7 @@ import { createAuth, type Auth, type AuthDeps } from "@magnisale/auth";
 import { createDb, type Db } from "@magnisale/db";
 import { createMailer, type Mailer } from "@magnisale/integrations";
 import { seedProfile } from "@magnisale/profiler/server";
+import { createSender, type JobSender } from "@magnisale/queue";
 import type { Env } from "./env.js";
 
 export interface Log {
@@ -17,6 +18,7 @@ export interface AppDeps {
   env: Env;
   auth: Auth;
   mailer: Mailer;
+  jobs: JobSender;
   log: Log;
   seedCompany: AuthDeps["seedCompany"];
 }
@@ -39,6 +41,7 @@ const consoleLog: Log = {
 
 export interface DepsOverrides {
   mailer?: Mailer;
+  jobs?: JobSender;
   log?: Log;
   /** Lets tests sign in with Google without a real client. */
   google?: { clientId: string; clientSecret: string } | null;
@@ -50,6 +53,7 @@ export function createDeps(env: Env, overrides: DepsOverrides = {}): AppDeps {
   const mailer =
     overrides.mailer ??
     createMailer({ smtpUrl: env.SMTP_URL, from: env.MAIL_FROM, production: env.NODE_ENV === "production", log });
+  const jobs = overrides.jobs ?? createSender(env.DATABASE_URL, (error) => log.error("pg-boss:", error));
   const google =
     overrides.google !== undefined
       ? overrides.google
@@ -70,5 +74,5 @@ export function createDeps(env: Env, overrides: DepsOverrides = {}): AppDeps {
     onError: (message, error) => log.error(message, error),
   });
 
-  return { db, pool, env, auth, mailer, log, seedCompany: seedProfile };
+  return { db, pool, env, auth, mailer, jobs, log, seedCompany: seedProfile };
 }

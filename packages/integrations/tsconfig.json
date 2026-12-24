@@ -1,4 +1,7 @@
 {
   "extends": "@magnisale/config/tsconfig/node.json",
-  "include": ["src"]
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"]
+  },
+  "include": ["src", "tests"]
 }

@@ -19,6 +19,8 @@ describe("import boundaries", () => {
     ["apps/platform/src/x.ts", "@magnisale/auth"],
     ["apps/platform/src/x.ts", "@magnisale/integrations"],
     ["apps/platform/src/x.ts", "@magnisale/profiler/server"],
+    ["apps/platform/src/x.ts", "@magnisale/profiler/server/website"],
+    ["apps/platform/src/x.ts", "@magnisale/agent-core"],
     ["apps/web/src/x.ts", "@magnisale/db"],
     ["apps/web/src/x.ts", "@magnisale/profiler/server"],
     ["packages/ui/src/x.ts", "@magnisale/db"],

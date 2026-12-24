@@ -55,6 +55,8 @@ services:
       TRUST_PROXY: uniquelocal
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # On when the workers have a key. The key itself stays out of the API.
+      WEBSITE_READER: ${ANTHROPIC_API_KEY:+on}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-Magnisale <hello@magnisale.com>}
     networks: [backend]
@@ -65,7 +67,10 @@ services:
   workers:
     image: ${IMAGE_REGISTRY:-magnisale}/workers:${IMAGE_TAG:-local}
     restart: unless-stopped
-    environment: *app-env
+    environment:
+      <<: *app-env
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      PROFILER_AI_MODEL: ${PROFILER_AI_MODEL:-}
     networks: [backend]
     depends_on:
       migrate:

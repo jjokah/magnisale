@@ -22,6 +22,10 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().default(""),
   GOOGLE_CLIENT_SECRET: z.string().default(""),
 
+  // Shows the website reader. Set it only where the workers have an AI key: the
+  // key itself never reaches the API.
+  WEBSITE_READER: z.enum(["", "on"]).default(""),
+
   SMTP_URL: z.string().default(""),
   MAIL_FROM: z.string().default("Magnisale <hello@magnisale.com>"),
 });

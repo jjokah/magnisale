@@ -159,3 +159,12 @@ sudo docker compose --env-file .env --env-file release.env -f compose.yaml exec 
 ```
 
 Keep `BETTER_AUTH_SECRET` stable and use a release that understands encrypted credentials when rolling back. After restoring an older database snapshot, repeat the read-only check before reopening the service.
+
+## Website reader
+
+Profiler can read a company's website with AI. It stays hidden until the workers have a key.
+
+1. Get the privacy notice approved and live first. It names the provider and what is sent.
+2. Create an API key at <https://platform.claude.com> and set a monthly spend limit there. The default model, Claude Opus 5.6, requires the provider's 30-day data retention.
+3. Run `pwsh infra/gcp/set-secret.ps1 ANTHROPIC_API_KEY`, then deploy the platform. To use another model, set `PROFILER_AI_MODEL` the same way.
+4. Read a website with a test organisation and check the suggestions. To turn the feature off, disable the key with the provider and remove its line from the secret, then deploy.

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Effective date shown on the notice and recorded with each new consent. */
-export const PRIVACY_VERSION = "2026-12-19";
+export const PRIVACY_VERSION = "2026-12-24";
 
 /** Finishing set-up after a Google sign-up. */
 export const onboardingSchema = z.object({
@@ -20,3 +20,11 @@ export const deleteCompanySchema = z.object({ confirmName: z.string() });
 export const fieldEditSchema = z.object({ path: z.string(), value: z.unknown() });
 
 export const logoUploadSchema = z.object({ file: z.instanceof(File, { message: "Choose an image to upload." }) });
+
+/** Reading a website. The address is checked by the same rule as the profile's website field. */
+export const websiteImportSchema = z.object({
+  url: z.string(),
+  agree: z.literal(true, "Please agree to the reading of your website to continue."),
+});
+
+export const idParamSchema = z.object({ id: z.uuid("That is not valid.") });

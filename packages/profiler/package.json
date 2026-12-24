@@ -3,19 +3,24 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Profiler's domain logic. The main entry is browser-safe; ./server is not.",
+  "description": "Profiler's domain logic. The main entry is browser-safe; ./server and ./server/website are not.",
   "exports": {
     ".": "./src/index.ts",
     "./fields": "./src/fields.ts",
-    "./server": "./src/server/index.ts"
+    "./website": "./src/website.ts",
+    "./server": "./src/server/index.ts",
+    "./server/website": "./src/server/website/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
+    "@magnisale/agent-core": "workspace:*",
     "@magnisale/db": "workspace:*",
+    "@magnisale/integrations": "workspace:*",
     "drizzle-orm": "catalog:",
+    "htmlparser2": "^12.0.0",
     "sharp": "catalog:",
     "zod": "catalog:"
   },

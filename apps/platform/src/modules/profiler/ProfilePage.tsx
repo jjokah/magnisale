@@ -10,6 +10,7 @@ import { FieldValueView, sourceText } from "./FieldValueView";
 import { profileSections, sectionText, type ProfileSection } from "./profile";
 import { profileQuery, useLogo } from "./queries";
 import { SectionNav } from "./SectionNav";
+import { WebsiteReader } from "./WebsiteReader";
 
 type Access = { companyId: string; canEdit: boolean };
 type DialogComponent = typeof import("./EditFieldDialog").EditFieldDialog;
@@ -155,6 +156,8 @@ function ProfileContent({ companyId, canEdit, sections }: Access & { sections: P
         </div>
         <Progress filled={filled} />
       </header>
+
+      {canEdit && <WebsiteReader companyId={companyId} sections={sections} />}
 
       <div className="mb-2 flex flex-wrap items-center gap-2 lg:mb-6 lg:gap-4">
         <div className="relative min-w-0 flex-1">
