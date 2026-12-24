@@ -129,9 +129,41 @@ sudo docker compose --env-file .env --env-file release.env -f compose.yaml ps
 sudo docker compose --env-file .env --env-file release.env -f compose.yaml logs -f api
 ```
 
-**Restoring a backup:** list snapshots with `gcloud compute snapshots list`, create a disk from one with `gcloud compute disks create`, and swap it in as the VM's boot disk while the VM is stopped. Practise this once before the pilot.
+**Restoring a backup:** list snapshots with `gcloud compute snapshots list`, create a disk from one with `gcloud compute disks create`, and swap it in as the VM's boot disk while the VM is stopped. Practise first with the drill below.
 
 **Rotating secrets:** `set-secret.ps1` refuses the database passwords and `BETTER_AUTH_SECRET`. A database password must also be changed inside Postgres, and a new auth secret signs everyone out.
+
+### Restore drill
+
+Run this once before the pilot, and again after changes to the database or backups. It takes the latest snapshot, restores it to a new disk, opens the database on a temporary VM, checks it, and deletes both. It costs a few cents.
+
+```powershell
+$env:CLOUDSDK_ACTIVE_CONFIG_NAME = "magnisale"
+pwsh infra/gcp/restore-drill.ps1
+```
+
+1. Pull `main` first. The drill compares the restored tables with the migrations in your checkout.
+2. Run the command and leave the terminal open until it reports **passed** or **failed**.
+3. Compare the row counts it prints with what you expect. By default it only insists on one user. Once there are real customers, raise the bar, for example `-MinUsers 5 -MinCompanies 2`.
+4. Note the date, the snapshot name and how long it took.
+
+The drill fails if the latest snapshot is over 48 hours old, Postgres does not start, a table is missing or unreadable, there are too few rows, or cleanup cannot be confirmed.
+
+**What keeps it apart from the live platform:**
+
+- It never runs a command against the live VM or disk. It only looks up the snapshot by the disk's name.
+- The restored disk is attached to a clean VM, not booted, so none of its containers start. Only Postgres runs, in a container without a network. The tunnel and the API, which sends email, stay off.
+- The temporary VM has no service account, so it cannot read the platform's secrets. It loses its public address, and is checked to be offline, before the restored disk is attached.
+- Cleanup deletes only the VM and disks named for that run. If the terminal closes early, Google deletes the VM and its disks after two hours. A disk that was not yet attached would remain.
+
+To look for leftovers from any drill:
+
+```powershell
+gcloud compute instances list --filter "name~magnisale-drill"
+gcloud compute disks list --filter "name~magnisale-drill"
+```
+
+The drill proves the data can be recovered. It does not practise swapping the live VM's boot disk or test sign-in on the restored copy.
 
 ## Limits to design around
 
