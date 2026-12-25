@@ -8,6 +8,7 @@ import {
   readLogo,
   readLogoInTx,
   readProfileInTx,
+  readSuggestionsInTx,
   removeLogo,
   saveLogo,
 } from "@magnisale/profiler/server";
@@ -56,12 +57,13 @@ export const companyRoutes = new Hono<AppEnv>()
           .where(eq(memberships.organizationId, companyId));
         const profile = await readProfileInTx(tx, companyId);
         const logo = await readLogoInTx(tx, companyId);
-        return { company, members, profile, logo };
+        const suggestions = await readSuggestionsInTx(tx, companyId);
+        return { company, members, profile, suggestions, logo };
       },
       { isolationLevel: "repeatable read", accessMode: "read only" },
     );
     if (!snapshot) return c.json({ detail: "Organisation not found." }, 404);
-    const { company, members, profile, logo } = snapshot;
+    const { company, members, profile, suggestions, logo } = snapshot;
 
     c.header("Content-Disposition", 'attachment; filename="magnisale-profile.json"');
     return c.body(
@@ -71,6 +73,7 @@ export const companyRoutes = new Hono<AppEnv>()
           company,
           members,
           profile,
+          suggestions,
           assets: {
             logo: logo ? { mime: logo.mime, dataBase64: logo.bytes.toString("base64"), updatedAt: logo.updatedAt } : null,
           },

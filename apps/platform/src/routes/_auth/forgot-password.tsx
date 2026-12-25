@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { AuthLayout } from "../../components/AuthLayout";
-import { privacyNotice } from "../../content/privacy";
+import { CONTACT_EMAIL } from "../../content/privacy";
 import { ApiError, errorMessage } from "../../lib/api";
 import { authCall, authClient, metaQuery } from "../../lib/auth";
 
@@ -33,8 +33,8 @@ function ForgotPassword() {
           <p>Password reset emails are temporarily unavailable. Please try again later.</p>
           <p className="text-small">
             For help, email{" "}
-            <a className="font-semibold text-action underline underline-offset-4" href={`mailto:${privacyNotice.contactEmail}`}>
-              {privacyNotice.contactEmail}
+            <a className="font-semibold text-action underline underline-offset-4" href={`mailto:${CONTACT_EMAIL}`}>
+              {CONTACT_EMAIL}
             </a>
             . Never include your password or a reset link.
           </p>

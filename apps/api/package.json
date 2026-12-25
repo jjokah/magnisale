@@ -16,10 +16,12 @@
   "dependencies": {
     "@hono/node-server": "catalog:",
     "@hono/zod-validator": "catalog:",
+    "@magnisale/agent-core": "workspace:*",
     "@magnisale/auth": "workspace:*",
     "@magnisale/db": "workspace:*",
     "@magnisale/integrations": "workspace:*",
     "@magnisale/profiler": "workspace:*",
+    "@magnisale/queue": "workspace:*",
     "@magnisale/validation": "workspace:*",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",

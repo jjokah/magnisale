@@ -20,6 +20,7 @@ export interface TestApp {
   deps: AppDeps;
   owner: pg.Pool;
   mail: Mail[];
+  jobs: { name: string; payload: unknown }[];
   google: { profile: GoogleProfile };
   close(): Promise<void>;
 }
@@ -35,6 +36,7 @@ const base64url = (value: object) => Buffer.from(JSON.stringify(value)).toString
 
 export async function createTestApp(overrides: Record<string, string> = {}): Promise<TestApp> {
   const mail: Mail[] = [];
+  const jobs: TestApp["jobs"] = [];
   const google = { profile: defaultGoogle() };
   const env = loadEnv({
     NODE_ENV: "test",
@@ -52,6 +54,12 @@ export async function createTestApp(overrides: Record<string, string> = {}): Pro
       send: async (m) => {
         mail.push(m);
       },
+    },
+    jobs: {
+      send: async (name, payload) => {
+        jobs.push({ name, payload });
+      },
+      stop: async () => undefined,
     },
     log: { info: () => undefined, warn: () => undefined, error: () => undefined },
   });
@@ -82,6 +90,7 @@ export async function createTestApp(overrides: Record<string, string> = {}): Pro
     deps,
     owner,
     mail,
+    jobs,
     google,
     close: async () => {
       vi.unstubAllGlobals();
@@ -93,6 +102,7 @@ export async function createTestApp(overrides: Record<string, string> = {}): Pro
 export async function resetDb(t: TestApp): Promise<void> {
   await truncateAll(t.owner);
   t.mail.length = 0;
+  t.jobs.length = 0;
   t.google.profile = defaultGoogle();
 }
 

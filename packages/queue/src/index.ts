@@ -12,6 +12,8 @@ const KEEP_FINISHED_SECONDS = 7 * 24 * 60 * 60;
 export const JOBS = {
   /** Clears expired sessions and verification tokens. */
   "system.auth-sweep": { payload: z.object({}).strict(), cron: "0 3 * * *" },
+  /** Reads a company's website and leaves suggestions for its owner. */
+  "profiler.read-website": { payload: z.object({ companyId: z.uuid(), importId: z.uuid() }).strict(), cron: null },
 } as const;
 
 export type JobName = keyof typeof JOBS;
@@ -46,12 +48,42 @@ export async function sendJob<N extends JobName>(boss: PgBoss, name: N, payload:
   return boss.send(name, data);
 }
 
+export interface JobSender {
+  send<N extends JobName>(name: N, payload: JobPayload<N>): Promise<void>;
+  stop(): Promise<void>;
+}
+
+/** Queues jobs from a process that does not run them. Connects on first use. */
+export function createSender(connectionString: string, onError: (error: unknown) => void): JobSender {
+  let started: Promise<PgBoss> | null = null;
+  function connect(): Promise<PgBoss> {
+    const boss = createBoss(connectionString, "sender");
+    boss.on("error", onError);
+    return boss.start();
+  }
+  return {
+    async send(name, payload) {
+      started ??= connect().catch((error: unknown) => {
+        // Let the next request try again.
+        started = null;
+        throw error;
+      });
+      if (!(await sendJob(await started, name, payload))) throw new Error(`The queue refused ${name}.`);
+    },
+    async stop() {
+      const boss = await started?.catch(() => null);
+      await boss?.stop({ graceful: false });
+    },
+  };
+}
+
 export async function workJob<N extends JobName>(
   boss: PgBoss,
   name: N,
   handler: (payload: JobPayload<N>) => Promise<void>,
+  { concurrency = 1 }: { concurrency?: number } = {},
 ): Promise<string> {
-  return boss.work<JobPayload<N>>(name, async (jobs) => {
+  return boss.work<JobPayload<N>>(name, { localConcurrency: concurrency }, async (jobs) => {
     for (const job of jobs) {
       await handler(JOBS[name].payload.parse(job.data) as JobPayload<N>);
     }

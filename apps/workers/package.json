@@ -12,7 +12,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@magnisale/agent-core": "workspace:*",
     "@magnisale/db": "workspace:*",
+    "@magnisale/integrations": "workspace:*",
+    "@magnisale/profiler": "workspace:*",
     "@magnisale/queue": "workspace:*",
     "drizzle-orm": "catalog:",
     "zod": "catalog:"

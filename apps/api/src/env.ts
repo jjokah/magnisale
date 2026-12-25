@@ -1,3 +1,4 @@
+import { disclosureOf, readAiSettings, type AiDisclosure } from "@magnisale/agent-core/providers";
 import { z } from "zod";
 
 const DEV_DATABASE_URL = "postgres://magnisale_app:magnisale_app@localhost:5433/magnisale";
@@ -21,6 +22,16 @@ const envSchema = z.object({
 
   GOOGLE_CLIENT_ID: z.string().default(""),
   GOOGLE_CLIENT_SECRET: z.string().default(""),
+
+  // Shows the website reader. Set it only where the workers have an AI key: the
+  // key itself never reaches the API. The rest names the provider to customers.
+  WEBSITE_READER: z.enum(["", "on"]).default(""),
+  AI_PROVIDER: z.string().default(""),
+  AI_MODEL: z.string().default(""),
+  AI_BASE_URL: z.string().default(""),
+  AI_PROVIDER_NAME: z.string().default(""),
+  AI_PROVIDER_COUNTRY: z.string().default(""),
+  AI_PROVIDER_HANDLING: z.string().default(""),
 
   SMTP_URL: z.string().default(""),
   MAIL_FROM: z.string().default("Magnisale <hello@magnisale.com>"),
@@ -59,4 +70,10 @@ export function loadEnv(overrides: Partial<Record<string, string>> = {}): Env {
     DATABASE_URL: env.DATABASE_URL ?? DEV_DATABASE_URL,
     BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET ?? DEV_AUTH_SECRET,
   };
+}
+
+/** The AI provider in use, or null while the website reader is off. */
+export function aiProviderOf(env: Env): AiDisclosure | null {
+  const ai = readAiSettings(env);
+  return env.WEBSITE_READER === "on" && ai.ok ? disclosureOf(ai.settings) : null;
 }

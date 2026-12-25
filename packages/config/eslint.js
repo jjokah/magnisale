@@ -17,6 +17,7 @@ const SERVER_ONLY = [
   "@magnisale/agent-core",
   "@magnisale/agent-core/*",
   "@magnisale/profiler/server",
+  "@magnisale/profiler/server/*",
 ];
 
 const OTHER_APPS = ["@magnisale/web", "@magnisale/platform", "@magnisale/workers"];
