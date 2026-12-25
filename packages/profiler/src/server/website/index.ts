@@ -14,6 +14,8 @@ const MIN_CHARS = 200;
 export interface WebsiteReaderDeps {
   db: Db;
   ai: Ai;
+  /** The name of the provider behind `ai`, as owners are told it. */
+  provider: string;
   fetchPage: FetchPage;
   log: { info(message: string): void; warn(message: string): void };
 }
@@ -55,17 +57,19 @@ export async function readSite(fetchPage: FetchPage, url: string): Promise<SiteP
  * reach the queue's records.
  */
 export async function runWebsiteImport(
-  { db, ai, fetchPage, log }: WebsiteReaderDeps,
+  { db, ai, provider, fetchPage, log }: WebsiteReaderDeps,
   { companyId, importId }: { companyId: string; importId: string },
 ): Promise<void> {
   const mine = and(eq(websiteImports.id, importId), eq(websiteImports.companyId, companyId), eq(websiteImports.active, true));
   const [job] = await withCompany(db, companyId, (tx) =>
-    tx.update(websiteImports).set({ status: "running" }).where(mine).returning({ url: websiteImports.url }),
+    tx.update(websiteImports).set({ status: "running" }).where(mine).returning({ url: websiteImports.url, provider: websiteImports.provider }),
   );
   // Finished, timed out, or deleted with its company.
   if (!job) return;
 
   try {
+    // The provider changed while this waited. The owner agreed to the other one.
+    if (job.provider !== provider) throw new ReadFailure("unfinished");
     const pages = await readSite(fetchPage, job.url);
     const found = await extractFields(ai, pages);
     await withCompany(db, companyId, async (tx) => {

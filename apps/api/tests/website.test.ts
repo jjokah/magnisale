@@ -3,10 +3,12 @@ import { memberships } from "@magnisale/db";
 import { PRIVACY_VERSION } from "@magnisale/validation";
 import { type Browser, createTestApp, resetDb, signedUp, type TestApp } from "./helpers.js";
 
+const READER = { WEBSITE_READER: "on", AI_PROVIDER: "mistral", AI_MODEL: "some-model" };
+const mistral = { name: "Mistral AI", country: "France", handling: expect.stringContaining("30 days") };
 let t: TestApp;
 
 beforeAll(async () => {
-  t = await createTestApp({ WEBSITE_READER: "on" });
+  t = await createTestApp(READER);
 });
 afterAll(async () => {
   await t.close();
@@ -15,7 +17,7 @@ beforeEach(async () => {
   await resetDb(t);
 });
 
-const start = (browser: Browser, url = "acme.ng") => browser.post("/profile/website", { url, agree: true });
+const start = (browser: Browser, url = "acme.ng") => browser.post("/profile/website", { url, provider: "Mistral AI", agree: true });
 const view = async (browser: Browser) => (await browser.get("/profile/website")).json();
 const profile = async (browser: Browser) => (await browser.get("/profile")).json();
 
@@ -37,18 +39,18 @@ async function suggest(items: [string, unknown][]): Promise<string[]> {
 describe("reading a website", () => {
   it("records the agreement and queues IDs only", async () => {
     const browser = await signedUp(t);
-    expect(await view(browser)).toEqual({ available: true, latest: null, suggestions: [] });
+    expect(await view(browser)).toEqual({ provider: mistral, latest: null, suggestions: [] });
     expect((await start(browser)).status).toBe(202);
     const { latest } = await view(browser);
     expect(latest).toMatchObject({ url: "https://acme.ng", status: "queued", failure: null });
-    const { rows } = await t.owner.query("select company_id, consent_version from website_imports");
-    expect(rows[0].consent_version).toBe(PRIVACY_VERSION);
+    const { rows } = await t.owner.query("select company_id, consent_version, provider from website_imports");
+    expect(rows[0]).toMatchObject({ consent_version: PRIVACY_VERSION, provider: "Mistral AI" });
     expect(t.jobs).toEqual([{ name: "profiler.read-website", payload: { companyId: rows[0].company_id, importId: latest.id } }]);
   });
 
   it("needs agreement and a web address", async () => {
     const browser = await signedUp(t);
-    expect((await browser.post("/profile/website", { url: "acme.ng" })).status).toBe(422);
+    expect((await browser.post("/profile/website", { url: "acme.ng", provider: "Mistral AI" })).status).toBe(422);
     expect((await start(browser, "file:///etc/passwd")).status).toBe(422);
     expect(t.jobs).toEqual([]);
   });
@@ -87,11 +89,23 @@ describe("reading a website", () => {
     expect((await view(browser)).latest.status).toBe("failed");
   });
 
-  it("is off without a provider", async () => {
-    const off = await createTestApp();
+  it("asks again when the provider is not the one the owner saw", async () => {
+    const browser = await signedUp(t);
+    const response = await browser.post("/profile/website", { url: "acme.ng", provider: "OpenAI", agree: true });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ detail: expect.stringContaining("Mistral AI") });
+    expect(t.jobs).toEqual([]);
+  });
+
+  it("tells anyone who the provider is, for the privacy notice", async () => {
+    expect(await (await t.app.request("/api/v1/meta")).json()).toMatchObject({ aiProvider: mistral });
+  });
+
+  it.each([{}, { ...READER, WEBSITE_READER: "" }, { ...READER, AI_MODEL: "" }])("is off without a key, provider and model: %j", async (env) => {
+    const off = await createTestApp(env);
     try {
       const browser = await signedUp(off);
-      expect((await view(browser)).available).toBe(false);
+      expect((await view(browser)).provider).toBeNull();
       expect((await start(browser)).status).toBe(503);
     } finally {
       await off.close();
@@ -143,7 +157,7 @@ describe("reviewing suggestions", () => {
     const b = await signedUp(t, "b@example.com", "Beta");
     await start(a);
     const [id] = await suggest([["story.mission", "Alpha's mission"]]);
-    expect(await view(b)).toEqual({ available: true, latest: null, suggestions: [] });
+    expect(await view(b)).toEqual({ provider: mistral, latest: null, suggestions: [] });
     expect((await b.post(`/profile/suggestions/${id}/accept`)).status).toBe(404);
     expect((await b.delete(`/profile/suggestions/${id}`)).status).toBe(404);
     expect((await view(a)).suggestions).toHaveLength(1);

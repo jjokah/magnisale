@@ -36,7 +36,7 @@ export type StartResult = { ok: true; importId: string } | { ok: false; reason: 
 export async function startWebsiteImport(
   db: Db,
   companyId: string,
-  { url, consentVersion }: { url: string; consentVersion: string },
+  { url, provider, consentVersion }: { url: string; provider: string; consentVersion: string },
 ): Promise<StartResult> {
   return withCompany(db, companyId, async (tx) => {
     await closeStale(tx, companyId);
@@ -48,7 +48,7 @@ export async function startWebsiteImport(
     // A unique index allows one active import per company, even for two requests at once.
     const [row] = await tx
       .insert(websiteImports)
-      .values({ companyId, url, consentVersion })
+      .values({ companyId, url, provider, consentVersion })
       .onConflictDoNothing()
       .returning({ id: websiteImports.id });
     return row ? { ok: true, importId: row.id } : { ok: false, reason: "busy" };
@@ -79,7 +79,7 @@ export async function readSuggestionsInTx(tx: Tx, companyId: string): Promise<Su
   }));
 }
 
-export async function readWebsiteView(db: Db, companyId: string): Promise<Omit<WebsiteView, "available">> {
+export async function readWebsiteView(db: Db, companyId: string): Promise<Omit<WebsiteView, "provider">> {
   return withCompany(db, companyId, async (tx) => {
     await closeStale(tx, companyId);
     const [latest] = await tx

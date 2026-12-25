@@ -1,5 +1,5 @@
 import type { ProfileView, WebsiteView } from "@magnisale/profiler";
-import { WEBSITE_FAILURES } from "@magnisale/profiler/website";
+import { WEBSITE_FAILURES, type AiDisclosure } from "@magnisale/profiler/website";
 import { Button, ErrorNote, StatusBadge, TextField } from "@magnisale/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -12,24 +12,27 @@ import { suggestionRows, type SuggestionRow } from "./suggestions";
 
 function ReadForm({
   companyId,
+  provider,
   initialUrl,
   pending,
   onStarted,
 }: {
   companyId: string;
+  provider: AiDisclosure;
   initialUrl: string;
   pending: number;
   onStarted: () => void;
 }) {
   const [url, setUrl] = useState(initialUrl);
-  const [agree, setAgree] = useState(false);
+  // Holds the name agreed to, so a change of provider clears the box.
+  const [agreed, setAgreed] = useState("");
   const read = useReadWebsite(companyId);
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (read.isPending) return;
     if (pending && !window.confirm(`This replaces the ${pending} suggestion${pending === 1 ? "" : "s"} you have not reviewed. Continue?`)) return;
-    read.mutate(url, { onSuccess: onStarted });
+    read.mutate({ url, provider: provider.name }, { onSuccess: onStarted });
   }
 
   return (
@@ -48,17 +51,17 @@ function ReadForm({
         <input
           type="checkbox"
           required
-          checked={agree}
-          onChange={(event) => setAgree(event.target.checked)}
+          checked={agreed === provider.name}
+          onChange={(event) => setAgreed(event.target.checked ? provider.name : "")}
           className="mt-0.5 size-5 flex-none accent-action"
         />
         <span>
-          This is my organisation’s website. I agree to Magnisale sending the text of up to six of its pages to
-          Anthropic, an AI provider, to suggest profile details, as set out in the{" "}
+          This is my organisation’s website. I agree to Magnisale sending the text of up to six of its pages to{" "}
+          {provider.name}, an AI provider in {provider.country}, to suggest profile details, as set out in the{" "}
           <Link to="/privacy" target="_blank" className="font-semibold text-action underline underline-offset-4">
             privacy notice
           </Link>
-          .
+          .<span className="mt-1 block text-fg-muted">{provider.handling}</span>
         </span>
       </label>
       {read.isError && <ErrorNote message={errorMessage(read.error)} />}
@@ -130,13 +133,13 @@ export function WebsiteReader({ companyId, sections }: { companyId: string; sect
   const rows = useMemo(() => suggestionRows(data?.suggestions ?? [], sections), [data?.suggestions, sections]);
 
   // An extra: if it cannot load, the profile itself still works.
-  if (!data || (!data.available && rows.length === 0)) return null;
+  if (!data || (!data.provider && rows.length === 0)) return null;
 
-  const { latest } = data;
+  const { latest, provider } = data;
   const working = latest?.status === "queued" || latest?.status === "running";
   const failure = latest?.status === "failed" ? WEBSITE_FAILURES[latest.failure ?? "unfinished"] : null;
   const message = outcome(data);
-  const showForm = data.available && !working && (open || !latest || failure !== null);
+  const showForm = !working && (open || !latest || failure !== null);
 
   return (
     <section aria-labelledby="website-reader-title" className="mb-6 overflow-hidden rounded-lg border border-line bg-surface shadow-sm">
@@ -152,7 +155,7 @@ export function WebsiteReader({ companyId, sections }: { companyId: string; sect
             </p>
           </div>
           {working && <StatusBadge status="working">Reading</StatusBadge>}
-          {data.available && !working && !showForm && (
+          {provider && !working && !showForm && (
             <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Read again</Button>
           )}
         </div>
@@ -160,10 +163,11 @@ export function WebsiteReader({ companyId, sections }: { companyId: string; sect
           {working ? `Reading ${latest.url}. This can take a few minutes, and you can leave this page.` : done || message}
         </div>
         {failure && <ErrorNote message={failure} />}
-        {showForm && (
+        {provider && showForm && (
           <ReadForm
             key={latest?.id ?? "first"}
             companyId={companyId}
+            provider={provider}
             initialUrl={latest?.url ?? (sections.contact.website?.value as string | undefined) ?? ""}
             pending={rows.length}
             onStarted={() => {

@@ -162,9 +162,23 @@ Keep `BETTER_AUTH_SECRET` stable and use a release that understands encrypted cr
 
 ## Website reader
 
-Profiler can read a company's website with AI. It stays hidden until the workers have a key.
+Profiler can read a company's website with AI. You choose the provider, and nothing is chosen for you: the reader stays hidden until a provider, a model and a key are set. The consent screen and the privacy notice then name that provider, its country and how it handles the text.
 
-1. Get the privacy notice approved and live first. It names the provider and what is sent.
-2. Create an API key at <https://platform.claude.com> and set a monthly spend limit there. The default model, Claude Opus 5.6, requires the provider's 30-day data retention.
-3. Run `pwsh infra/gcp/set-secret.ps1 ANTHROPIC_API_KEY`, then deploy the platform. To use another model, set `PROFILER_AI_MODEL` the same way.
-4. Read a website with a test organisation and check the suggestions. To turn the feature off, disable the key with the provider and remove its line from the secret, then deploy.
+| `AI_PROVIDER` | Before switching it on |
+| --- | --- |
+| `openai` | Leave data sharing off in the organisation settings. |
+| `anthropic` | Nothing to change. |
+| `google` | Turn on billing. Google uses text sent on the free tier to improve its products. |
+| `openrouter` | Leave input and output logging, and product improvement, off. We ask it to use only zero-retention companies, so some models may be unavailable. |
+| `deepseek` | It stores data in China, may train on it and does not say how long it keeps it. Customers are told so. DeepSeek models are also on OpenRouter. |
+| `mistral` | Opt out of training in the admin settings. The notice says you have. |
+| `grok` | Do not accept credits in exchange for data sharing. |
+| `groq` | Nothing to change. |
+| `custom` | Any other service that speaks OpenAI's chat format. Also set `AI_BASE_URL`, `AI_PROVIDER_NAME`, `AI_PROVIDER_COUNTRY` and `AI_PROVIDER_HANDLING`. Customers see the last three, so write the last one as full sentences. |
+
+1. Read what customers will be told, in `packages/agent-core/src/providers.ts`, and check it against the provider's current terms. The text was checked on 25 December 2026.
+2. Create an API key with the provider and set a monthly spend limit there.
+3. Run `pwsh infra/gcp/set-secret.ps1` for each of `AI_PROVIDER`, `AI_MODEL` (the provider's own model ID) and `AI_API_KEY`, then deploy the platform. The workers' log says whether the reader is on, and what is missing if not.
+4. Open `/privacy` and check the provider's name. Then read a website with a test organisation and check the suggestions.
+
+To change provider, set the three values again and deploy. Owners are asked to agree to the new provider, and a reading agreed for the old one does not run. To turn the feature off, disable the key with the provider and remove its line from the secret, then deploy.

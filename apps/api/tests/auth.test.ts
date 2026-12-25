@@ -145,7 +145,7 @@ describe("sign-up and sign-in", () => {
 describe("password reset", () => {
   it("publishes the available sign-in options without exposing credentials", async () => {
     const response = await t.app.request("/api/v1/meta");
-    expect(await response.json()).toEqual({ google: true, passwordReset: true });
+    expect(await response.json()).toEqual({ google: true, passwordReset: true, aiProvider: null });
     expect(response.headers.get("cache-control")).toContain("no-store");
   });
 
@@ -155,7 +155,7 @@ describe("password reset", () => {
     const deps = createDeps(env, { google: null, log: t.deps.log });
     try {
       const app = createApp(deps);
-      expect(await (await app.request("/api/v1/meta")).json()).toEqual({ google: false, passwordReset: false });
+      expect(await (await app.request("/api/v1/meta")).json()).toEqual({ google: false, passwordReset: false, aiProvider: null });
       for (const email of ["owner@example.com", "unknown@example.com"]) {
         const response = await app.request("/api/auth/request-password-reset", {
           method: "POST",

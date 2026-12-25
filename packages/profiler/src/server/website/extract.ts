@@ -22,12 +22,13 @@ const collections = READABLE.filter((def): def is CollectionFieldDef => def.kind
 const pathsOf = (...kinds: ScalarKind[]) =>
   READABLE.filter((def) => (kinds as string[]).includes(def.kind)).map((def) => def.path) as [string, ...string[]];
 
-const page = z.number().int();
+// Plain, because some providers refuse a schema with number limits.
+const page = z.number();
 
 /**
  * Built from the field registry. Fields are grouped by shape, with blanks for
- * unknown parts, because the provider limits how many optional or nullable
- * properties a schema may have.
+ * unknown parts, because some providers limit or refuse optional and nullable
+ * properties.
  */
 export const extractionSchema = z.object({
   text: z.array(z.object({ path: z.enum(pathsOf("text", "longtext", "year", "url", "email", "phone")), value: z.string(), page })),

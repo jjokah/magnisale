@@ -29,6 +29,13 @@
       "when": 1798116933063,
       "tag": "0003_force_reader_row_security",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798157439986,
+      "tag": "0004_reader_provider",
+      "breakpoints": true
     }
   ]
 }

@@ -15,7 +15,7 @@ packages/
   profiler/       Profiler's domain logic ("." is browser-safe, "./server*" is not)
   validation/     Request schemas shared by the API and platform
   queue/          pg-boss setup and typed job definitions
-  agent-core/     The AI provider, behind one small interface
+  agent-core/     Any AI provider, behind one small interface
   integrations/   Third-party services: email, and fetching customer websites safely
   config/         TypeScript, ESLint and server build configuration
 docker/           Dockerfiles, Caddyfile and compose files
@@ -83,7 +83,7 @@ pnpm db:migrate     # apply migrations
 - The owner download includes the saved profile, member details and `assets.logo`. The latter is either null or the normalised PNG with `mime`, `dataBase64` and `updatedAt`. Treat the file as private.
 - A Google sign-in never joins an existing account by email alone, which blocks pre-account hijacking.
 - Fetch addresses that customers choose only through `createPageFetcher`. It refuses private and internal addresses on every connection and redirect, and connects to the address it checked. Website text is untrusted, and the model has no tools: its answer passes the same validation as an owner's typing.
-- `ANTHROPIC_API_KEY` belongs to the workers alone. The website reader is off without it. Set a spend limit with the provider as well, because the app only limits each company to five readings a day.
+- `AI_API_KEY` belongs to the workers alone. The website reader is off until it, `AI_PROVIDER` and `AI_MODEL` are set. The consent screen and privacy notice name the provider from the same settings. Set a spend limit with the provider as well, because the app only limits each company to five readings a day.
 - `TRUST_PROXY` must name the real reverse proxy, as addresses, CIDRs or the presets `loopback`, `linklocal` and `uniquelocal`. If it is wrong, all visitors share one sign-in rate limit.
 - Caddy takes the visitor's address from Cloudflare's `CF-Connecting-IP` and replaces any `X-Forwarded-For` a client sent.
 

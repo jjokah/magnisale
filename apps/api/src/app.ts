@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import type { AppDeps, AppEnv } from "./context.js";
+import { aiProviderOf } from "./env.js";
 import { limitBody, requireCsrfHeader } from "./middleware/security.js";
 import { accountRoutes, authHandler } from "./routes/auth.js";
 import { companyRoutes } from "./routes/company.js";
@@ -14,10 +15,11 @@ export const v1Routes = new Hono<AppEnv>()
     await c.var.deps.pool.query("select 1");
     return c.json({ status: "ok" as const });
   })
-  // Public: the sign-in screen needs this before anyone is signed in.
+  // Public: the sign-in screen and the privacy notice need this before anyone is signed in.
   .get("/meta", (c) => c.json({
     google: c.var.deps.auth.options.socialProviders?.google !== undefined,
     passwordReset: c.var.deps.mailer.available !== false,
+    aiProvider: aiProviderOf(c.var.deps.env),
   }))
   .route("/account", accountRoutes)
   .route("/company", companyRoutes)

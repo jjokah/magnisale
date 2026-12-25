@@ -1,10 +1,13 @@
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Logo } from "../components/Logo";
-import { privacyNotice as notice } from "../content/privacy";
+import { privacyNotice } from "../content/privacy";
+import { metaQuery } from "../lib/auth";
 
 export const Route = createFileRoute("/privacy")({ component: Privacy });
 
 function Privacy() {
+  const notice = privacyNotice(useQuery(metaQuery).data?.aiProvider);
   return (
     <div className="min-h-dvh bg-surface">
       <header className="wrap flex h-16 items-center border-b border-line">

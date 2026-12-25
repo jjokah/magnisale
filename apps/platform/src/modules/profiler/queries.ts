@@ -51,7 +51,8 @@ export function websiteQuery(companyId: string) {
 export function useReadWebsite(companyId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (url: string) => call(companyApi(companyId).profile.website.$post({ json: { url, agree: true } })),
+    mutationFn: ({ url, provider }: { url: string; provider: string }) =>
+      call(companyApi(companyId).profile.website.$post({ json: { url, provider, agree: true } })),
     onSettled: () => queryClient.invalidateQueries({ queryKey: websiteKey(companyId) }),
   });
 }

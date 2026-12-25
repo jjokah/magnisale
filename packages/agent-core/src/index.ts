@@ -1,8 +1,10 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import type { z } from "zod";
-
-export const DEFAULT_MODEL = "claude-opus-5-6";
+import { createAnthropic } from "@ai-sdk/anthropic";
+import { createGoogle } from "@ai-sdk/google";
+import { createOpenAI } from "@ai-sdk/openai";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { APICallError, generateText, NoObjectGeneratedError, Output, RetryError, type LanguageModel } from "ai";
+import { z } from "zod";
+import type { AiSettings } from "./providers.js";
 
 export interface ExtractRequest<Schema extends z.ZodType> {
   /** Our instructions. Never put customer or website text here. */
@@ -25,51 +27,97 @@ export class AiError extends Error {
 }
 
 export interface AiOptions {
+  settings: AiSettings;
   apiKey: string;
-  model?: string;
   /** Lets tests answer without the network. */
   fetch?: typeof fetch;
 }
 
-export function createAi({ apiKey, model = DEFAULT_MODEL, fetch }: AiOptions): Ai {
-  // Two tries of three minutes at most, so a job has a known upper bound.
-  const client = new Anthropic({ apiKey, timeout: 3 * 60_000, maxRetries: 1, ...(fetch && { fetch }) });
+/** Two tries of this at most, so a job has a known upper bound. */
+const TRY_MS = 5 * 60_000;
 
-  async function attempt<Schema extends z.ZodType>({ system, content, schema }: ExtractRequest<Schema>) {
-    let response: Anthropic.Beta.BetaMessage;
-    try {
-      response = await client.beta.messages.create({
-        model,
-        max_tokens: 16_000,
-        system,
-        messages: [{ role: "user", content }],
-        output_config: { effort: "medium", format: betaZodOutputFormat(schema) },
-        // If a safety check declines the page text by mistake, another model tries.
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-      });
-    } catch (error) {
-      if (error instanceof Anthropic.APIConnectionError) throw new AiError("connection");
-      if (error instanceof Anthropic.APIError) throw new AiError(`status ${error.status ?? "unknown"}`);
-      throw new AiError("unexpected");
-    }
+// The SDK would otherwise print notes about settings a provider ignores.
+globalThis.AI_SDK_LOG_WARNINGS = false;
 
-    if (response.stop_reason !== "end_turn") return { ok: false as const, reason: response.stop_reason ?? "no stop reason" };
-    const text = response.content.findLast((block) => block.type === "text")?.text ?? "";
-    try {
-      return { ok: true as const, value: schema.parse(JSON.parse(text)) };
-    } catch {
-      return { ok: false as const, reason: "invalid output" };
-    }
+function modelOf({ settings: { id, model, provider }, apiKey, fetch }: AiOptions): LanguageModel {
+  const options = { apiKey, ...(fetch && { fetch }) };
+  switch (id) {
+    case "openai":
+      return createOpenAI(options)(model);
+    case "anthropic":
+      return createAnthropic(options)(model);
+    case "google":
+      return createGoogle(options)(model);
+    default:
+      return createOpenAICompatible({
+        ...options,
+        name: id,
+        baseURL: provider.baseURL!,
+        supportsStructuredOutputs: true,
+        // The privacy notice promises this about the companies it routes to.
+        ...(id === "openrouter" && {
+          transformRequestBody: (body) => ({ ...body, provider: { data_collection: "deny", zdr: true, require_parameters: true } }),
+        }),
+      })(model);
+  }
+}
+
+function reasonOf(error: unknown): string {
+  if (RetryError.isInstance(error)) return reasonOf(error.lastError);
+  if (NoObjectGeneratedError.isInstance(error)) {
+    return error.finishReason && error.finishReason !== "stop" ? error.finishReason : "invalid output";
+  }
+  if (APICallError.isInstance(error)) return error.statusCode ? `status ${error.statusCode}` : "connection";
+  if (error instanceof Error && ["AbortError", "TimeoutError"].includes(error.name)) return "timeout";
+  return "unexpected";
+}
+
+/** The model may wrap its answer in a sentence or a code block. */
+function parseAnswer<Schema extends z.ZodType>(schema: Schema, text: string): z.infer<Schema> {
+  try {
+    return schema.parse(JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)));
+  } catch {
+    throw new AiError("invalid output");
+  }
+}
+
+export function createAi(options: AiOptions): Ai {
+  const model = modelOf(options);
+
+  async function attempt<Schema extends z.ZodType>({ system, content, schema }: ExtractRequest<Schema>, enforce: boolean) {
+    const result = await generateText({
+      model,
+      instructions: enforce
+        ? system
+        : `${system}\n\nReply with one JSON object and nothing else. It must match this JSON Schema:\n${JSON.stringify(z.toJSONSchema(schema))}`,
+      prompt: content,
+      maxOutputTokens: 16_000,
+      maxRetries: 1,
+      abortSignal: AbortSignal.timeout(TRY_MS),
+      ...(enforce && { output: Output.object({ schema }) }),
+      providerOptions: {
+        // OpenAI would otherwise keep the exchange for its dashboard.
+        openai: { store: false },
+        // The SDK's other way forces a tool call, which newer models refuse.
+        anthropic: { structuredOutputMode: "outputFormat" },
+      },
+    }).catch((error: unknown) => {
+      throw new AiError(reasonOf(error));
+    });
+    if (result.finishReason !== "stop") throw new AiError(result.finishReason);
+    return parseAnswer(schema, result.text);
   }
 
   return {
     async extract(request) {
-      let result = await attempt(request);
-      // The provider documents this stop as worth one more try.
-      if (!result.ok && result.reason === "schema_enforcement_failed") result = await attempt(request);
-      if (!result.ok) throw new AiError(result.reason);
-      return result.value;
+      try {
+        return await attempt(request, options.settings.provider.schema !== false);
+      } catch (error) {
+        // Many models cannot be held to a schema, and say so in different ways.
+        // Asking in words works with all of them, and the answer is checked anyway.
+        if (!(error instanceof AiError) || !["invalid output", "status 400", "status 404", "status 422"].includes(error.reason)) throw error;
+        return attempt(request, false);
+      }
     },
   };
 }

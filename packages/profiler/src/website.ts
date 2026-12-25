@@ -1,4 +1,7 @@
+import type { AiDisclosure } from "@magnisale/agent-core/providers";
 import type { FieldValue, ItemValues } from "./values.js";
+
+export type { AiDisclosure };
 
 export type WebsiteImportStatus = "queued" | "running" | "ready" | "failed";
 
@@ -31,8 +34,8 @@ export interface SuggestionView {
 }
 
 export interface WebsiteView {
-  /** False when no AI provider is configured. */
-  available: boolean;
+  /** Who would read the website. Null when no AI provider is configured. */
+  provider: AiDisclosure | null;
   latest: WebsiteImportView | null;
   suggestions: SuggestionView[];
 }

@@ -1,9 +1,40 @@
+import type { AiDisclosure } from "@magnisale/profiler/website";
 import { PRIVACY_VERSION } from "@magnisale/validation";
 
-export const privacyNotice = {
+export const CONTACT_EMAIL = "hello@magnisale.com";
+
+/** Null when no AI provider is switched on. Undefined while that is not known. */
+type Provider = AiDisclosure | null | undefined;
+
+/** Follows the server's setting, so the notice always names the provider in use. */
+function readingSection(ai: Provider) {
+  const stored =
+    "Suggestions are stored until an owner accepts or rejects them, a new reading replaces them or the organisation is deleted. Nothing is added to the profile unless an owner accepts it. Suggestions can be wrong, so check them first.";
+  const heading = "Reading your website with AI";
+  if (ai === null) {
+    return {
+      heading,
+      body: [
+        "Profiler can suggest profile details by reading an organisation’s website with AI. This is switched off, so we do not send any of your information to an AI provider.",
+        stored,
+      ],
+    };
+  }
+  const who = ai ? `${ai.name}, an AI provider in ${ai.country},` : "an AI provider";
+  return {
+    heading,
+    body: [
+      `If an owner asks Profiler to read the organisation’s website, we fetch up to six of its public pages and send their text to ${who} to suggest profile details. This can include names, job titles and contact details published on those pages. We ask the owner to agree each time and record when they did, the website address, the AI provider and which notice they saw. We do not send your saved profile, logo or account details.`,
+      ai?.handling ?? "The name of the AI provider should appear here. If it does not, refresh the page or contact us.",
+      `We do not keep the page text. ${stored}`,
+    ],
+  };
+}
+
+export const privacyNotice = (ai: Provider) => ({
   version: PRIVACY_VERSION,
   title: "Privacy notice",
-  contactEmail: "hello@magnisale.com",
+  contactEmail: CONTACT_EMAIL,
   introduction: "Magnisale runs magnisale.com and the Profiler app for businesses in Nigeria. We decide how to use information about your visit, your enquiries and your account. Your organisation decides what to add to its company profile.",
   sections: [
     {
@@ -21,19 +52,12 @@ export const privacyNotice = {
         "Members can see the organisation’s profile. Owners can edit it and download a copy that includes the logo, member names, email addresses, roles and agreement records. Profiler counts completed fields to help you find gaps. It does not make decisions about people.",
       ],
     },
-    {
-      heading: "Reading your website with AI",
-      body: [
-        "If an owner asks Profiler to read the organisation’s website, we fetch up to six of its public pages and send their text to Anthropic, an AI provider in the United States, to suggest profile details. This can include names, job titles and contact details published on those pages. We ask the owner to agree each time and record when they did, the website address and which notice they saw. We do not send your saved profile, logo or account details.",
-        "We do not keep the page text. Suggestions are stored until an owner accepts or rejects them, a new reading replaces them or the organisation is deleted. Nothing is added to the profile unless an owner accepts it. Suggestions can be wrong, so check them first.",
-        "Anthropic processes the text to return the suggestions. It normally deletes what it receives and returns within 30 days, but may keep it longer where the law requires or to investigate misuse of its service.",
-      ],
-    },
+    readingSection(ai),
     {
       heading: "Running and protecting the service",
       body: [
         "We process account and service requests to provide the service you ask for. We rely on our legitimate interest in preventing abuse and keeping accounts secure to process IP addresses, browser details, sign-in times and request records. Essential cookies keep you signed in and protect sign-in requests.",
-        "Cloudflare delivers and protects the sites. Google Cloud hosts the app, database and backups. Anthropic provides the AI that reads websites when an owner asks. Our email providers handle enquiries and password reset emails. These providers may process information outside Nigeria, including in Europe and the United States. Contact us to ask about providers or safeguards for international transfers.",
+        "Cloudflare delivers and protects the sites. Google Cloud hosts the app, database and backups. Our email providers handle enquiries and password reset emails. These providers may process information outside Nigeria, including in Europe, the United States and any country named above. Contact us to ask about providers or safeguards for international transfers.",
       ],
     },
     {
@@ -52,4 +76,4 @@ export const privacyNotice = {
       ],
     },
   ],
-};
+});

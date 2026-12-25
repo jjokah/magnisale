@@ -14,6 +14,7 @@ import {
 } from "@magnisale/profiler/server";
 import { fieldEditSchema, idParamSchema, PRIVACY_VERSION, websiteImportSchema } from "@magnisale/validation";
 import type { AppEnv } from "../context.js";
+import { aiProviderOf } from "../env.js";
 import { limitBody } from "../middleware/security.js";
 import { companyIdOf, requireCompany, requireOwner } from "../middleware/session.js";
 import { validate } from "../middleware/validate.js";
@@ -42,17 +43,27 @@ export const profilerRoutes = new Hono<AppEnv>()
   // The website reader: its latest run and the values waiting for the owner.
   .get("/website", requireOwner, async (c) => {
     const { db, env } = c.var.deps;
-    return c.json({ available: env.WEBSITE_READER === "on", ...(await readWebsiteView(db, companyIdOf(c))) });
+    return c.json({ provider: aiProviderOf(env), ...(await readWebsiteView(db, companyIdOf(c))) });
   })
 
   .post("/website", requireOwner, validate("json", websiteImportSchema), async (c) => {
     const { db, env, jobs, log } = c.var.deps;
-    if (env.WEBSITE_READER !== "on") return c.json({ detail: "Reading a website is not available yet." }, 503);
-    const parsed = parseFieldValue(getField("contact.website")!, c.req.valid("json").url);
+    const provider = aiProviderOf(env);
+    if (!provider) return c.json({ detail: "Reading a website is not available yet." }, 503);
+    const input = c.req.valid("json");
+    // The owner agreed to a provider by name, so a change needs a fresh agreement.
+    if (input.provider !== provider.name) {
+      return c.json({ detail: `We now use ${provider.name} to read websites. Please check the details and agree again.` }, 409);
+    }
+    const parsed = parseFieldValue(getField("contact.website")!, input.url);
     if (!parsed.ok) return c.json({ detail: parsed.message }, 422);
 
     const companyId = companyIdOf(c);
-    const started = await startWebsiteImport(db, companyId, { url: parsed.value as string, consentVersion: PRIVACY_VERSION });
+    const started = await startWebsiteImport(db, companyId, {
+      url: parsed.value as string,
+      provider: provider.name,
+      consentVersion: PRIVACY_VERSION,
+    });
     if (!started.ok) {
       return started.reason === "busy"
         ? c.json({ detail: "We are already reading your website." }, 409)

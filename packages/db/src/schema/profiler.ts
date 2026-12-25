@@ -34,6 +34,8 @@ export const websiteImports = pgTable(
     active: boolean("active").notNull().default(true),
     /** The notice shown when the owner agreed to this reading, at created_at. */
     consentVersion: text("consent_version").notNull(),
+    /** The AI provider the owner agreed to. The job runs with no other. */
+    provider: text("provider").notNull(),
     createdAt: timestamptz("created_at").notNull().defaultNow(),
   },
   (t) => [

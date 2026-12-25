@@ -14,6 +14,7 @@ const logs: string[] = [];
 const log = { info: (m: string) => logs.push(m), warn: (m: string) => logs.push(m) };
 const fetchPage: FetchPage = async (url) => ({ url, html: `<p>${SECRET.repeat(10)}</p>` });
 
+const provider = "Example";
 const answer = {
   text: [{ path: "story.mission", value: "Feed Lagos well.", page: 1 }],
   lists: [], locations: [], links: [],
@@ -26,7 +27,7 @@ let importId: string;
 const importRow = async () => (await owner.query("select status, failure, active from website_imports where id = $1", [importId])).rows[0];
 const suggestions = async () => (await owner.query("select path, value, source_label from profile_suggestions")).rows;
 const addImport = async () =>
-  (await owner.query("insert into website_imports (company_id, url, consent_version) values ($1, 'https://www.acme.ng', 'v') returning id", [companyId])).rows[0].id;
+  (await owner.query("insert into website_imports (company_id, url, consent_version, provider) values ($1, 'https://www.acme.ng', 'v', 'Example') returning id", [companyId])).rows[0].id;
 
 beforeEach(async () => {
   await truncateAll(owner);
@@ -48,7 +49,7 @@ describe("website import", () => {
     const sender = createSender(TEST_DATABASE_URL, () => undefined);
     try {
       const done = new Promise<void>((resolve, reject) => {
-        void workJob(boss, "profiler.read-website", (ids) => runWebsiteImport({ db, ai, fetchPage, log }, ids).then(resolve, reject));
+        void workJob(boss, "profiler.read-website", (ids) => runWebsiteImport({ db, ai, provider, fetchPage, log }, ids).then(resolve, reject));
       });
       await sender.send("profiler.read-website", { companyId, importId });
       await done;
@@ -68,9 +69,9 @@ describe("website import", () => {
   });
 
   it("replaces the suggestions of an earlier reading", async () => {
-    await runWebsiteImport({ db, ai, fetchPage, log }, { companyId, importId });
+    await runWebsiteImport({ db, ai, provider, fetchPage, log }, { companyId, importId });
     importId = await addImport();
-    await runWebsiteImport({ db, ai, fetchPage, log }, { companyId, importId });
+    await runWebsiteImport({ db, ai, provider, fetchPage, log }, { companyId, importId });
     expect(await suggestions()).toHaveLength(1);
   });
 
@@ -78,12 +79,12 @@ describe("website import", () => {
     const blocked: FetchPage = async () => {
       throw new PageFetchError("blocked");
     };
-    await runWebsiteImport({ db, ai, fetchPage: blocked, log }, { companyId, importId });
+    await runWebsiteImport({ db, ai, provider, fetchPage: blocked, log }, { companyId, importId });
     expect(await importRow()).toEqual({ status: "failed", failure: "unreachable", active: false });
 
     importId = await addImport();
     const broken: Ai = { extract: async () => { throw new Error(SECRET); } };
-    await runWebsiteImport({ db, ai: broken, fetchPage, log }, { companyId, importId });
+    await runWebsiteImport({ db, ai: broken, provider, fetchPage, log }, { companyId, importId });
     expect(await importRow()).toEqual({ status: "failed", failure: "unfinished", active: false });
     expect(logs.join()).not.toContain("Confidential");
   });
@@ -92,10 +93,18 @@ describe("website import", () => {
     let calls = 0;
     const counting: FetchPage = async (url) => { calls++; return fetchPage(url); };
     const [other] = await db.insert(companies).values({ name: "Beta", slug: "beta" }).returning({ id: companies.id });
-    await runWebsiteImport({ db, ai, fetchPage: counting, log }, { companyId: other!.id, importId });
+    await runWebsiteImport({ db, ai, provider, fetchPage: counting, log }, { companyId: other!.id, importId });
     expect(await importRow()).toMatchObject({ status: "queued" });
     await owner.query("update website_imports set status = 'failed', active = false");
-    await runWebsiteImport({ db, ai, fetchPage: counting, log }, { companyId, importId });
+    await runWebsiteImport({ db, ai, provider, fetchPage: counting, log }, { companyId, importId });
+    expect(calls).toBe(0);
+  });
+
+  it("sends nothing to a provider the owner did not agree to", async () => {
+    let calls = 0;
+    const counting: Ai = { extract: async ({ schema }) => { calls++; return schema.parse(answer); } };
+    await runWebsiteImport({ db, ai: counting, provider: "Another", fetchPage, log }, { companyId, importId });
+    expect(await importRow()).toMatchObject({ status: "failed" });
     expect(calls).toBe(0);
   });
 
@@ -106,7 +115,7 @@ describe("website import", () => {
         return schema.parse(answer);
       },
     };
-    await runWebsiteImport({ db, ai: slow, fetchPage, log }, { companyId, importId });
+    await runWebsiteImport({ db, ai: slow, provider, fetchPage, log }, { companyId, importId });
     expect(await suggestions()).toEqual([]);
   });
 });

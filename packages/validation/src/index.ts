@@ -25,6 +25,8 @@ export const logoUploadSchema = z.object({ file: z.instanceof(File, { message: "
 export const websiteImportSchema = z.object({
   url: z.string(),
   agree: z.literal(true, "Please agree to the reading of your website to continue."),
+  /** The AI provider named beside the checkbox, in case it changed since. */
+  provider: z.string(),
 });
 
 export const idParamSchema = z.object({ id: z.uuid("That is not valid.") });
